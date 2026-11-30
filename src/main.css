@@ -81,3 +81,9 @@ mark.vdw-hl {
 @media screen and (max-width: 767px) {
   [data-vdw-list][data-view="grid"] { grid-template-columns: 1fr; }
 }
+/* ---------- Mobiel: filterkaart toont alleen de zoekbalk, filters via de knop ---------- */
+@media screen and (max-width: 991px) {
+  .filter__bar:not(.is--open) > :not(.live-search--mobile-wrap) { display: none !important; }
+  .filter__bar.is--open { animation: vdw-sheet 0.3s cubic-bezier(0.525, 0, 0, 1); }
+}
+@keyframes vdw-sheet { from { transform: translateY(100%); } to { transform: none; } }

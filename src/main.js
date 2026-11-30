@@ -51,7 +51,7 @@
 
   function norm(s) {
     return (s || '').toString().toLowerCase()
-      .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      .normalize('NFD').replace(/[̀-ͯ]/g, '')
       .replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
   }
 
@@ -89,8 +89,8 @@
     root._vdwFilter = true;
 
     // Zijbalk: alleen zelf scrollen (en Lenis uitzetten) als de kaart echt overloopt
-    var side = root.querySelector('.filter__bar');
     function syncSideScroll() {
+      var side = root.querySelector('.filter__bar');
       if (!side) return;
       side.toggleAttribute('data-lenis-prevent', side.scrollHeight > side.clientHeight + 1);
     }
@@ -102,6 +102,17 @@
     var resultEl = root.querySelector('[data-vdw-result]');
     var activeEl = root.querySelector('[data-vdw-active]');
     var emptyText = empty ? empty.querySelector('p') : null;
+    var emptySuggest = root.querySelector('[data-vdw-empty-suggest]');
+    var clearBtn = root.querySelector('[data-vdw-clear]');
+    var backdrop = root.querySelector('[data-vdw-backdrop]');
+    var applyBtn = root.querySelector('[data-vdw-apply]');
+    var filterCount = root.querySelector('[data-vdw-filtercount]');
+    var quoteBar = root.querySelector('[data-vdw-quotebar]');
+    var quoteCount = root.querySelector('[data-vdw-quote-count]');
+    var quoteLink = root.querySelector('[data-vdw-quote-link]');
+    var moreBtns = root.querySelectorAll('[data-vdw-more]');
+    var expanded = false;
+    var userAction = false;
 
     // ---- Data verzamelen uit de CMS-attributen
     var items = Array.prototype.map.call(list.querySelectorAll('[data-vdw-item]'), function (el, i) {
@@ -135,6 +146,60 @@
       state.view = p.get('view') || localStorage.getItem('vdw-view') || 'list';
     } catch (err) { /* standaardwaarden */ }
     if (input) input.value = state.q;
+
+    // ---- Offertelijst (blijft bewaard tussen pagina's)
+    var quote = [];
+    try { quote = JSON.parse(localStorage.getItem('vdw-quote') || '[]') || []; } catch (err) { quote = []; }
+
+    function saveQuote() {
+      try { localStorage.setItem('vdw-quote', JSON.stringify(quote)); } catch (err) { /* negeren */ }
+    }
+
+    function renderQuote() {
+      items.forEach(function (rec) {
+        var b = rec.el.querySelector('[data-vdw-pick]');
+        if (!b) return;
+        var on = quote.indexOf(rec.name) > -1;
+        b.classList.toggle('is--active', on);
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        var label = b.querySelector('span') || b;
+        label.textContent = on ? '\u2713 In offerte' : '+ Offerte';
+      });
+      if (quoteBar) quoteBar.classList.toggle('is--visible', quote.length > 0);
+      if (quoteCount) quoteCount.textContent = quote.length + (quote.length === 1 ? ' product geselecteerd' : ' producten geselecteerd');
+      if (quoteLink) quoteLink.setAttribute('href', '/contact?producten=' + encodeURIComponent(quote.join('|')));
+    }
+
+    function recFor(el) {
+      for (var i = 0; i < items.length; i++) if (items[i].el.contains(el)) return items[i];
+      return null;
+    }
+
+    // ---- Mobiel filterpaneel
+    var side = root.querySelector('.filter__bar');
+    function setSheet(open) {
+      if (side) side.classList.toggle('is--open', open);
+      if (backdrop) backdrop.classList.toggle('is--open', open);
+      if (open && side) side.scrollTop = 0;
+      syncSideScroll();
+    }
+
+    // ---- "Toon meer" in lange filtergroepen
+    function renderMore() {
+      moreBtns.forEach(function (btn) {
+        var max = parseInt(btn.getAttribute('data-vdw-more'), 10) || 5;
+        var rows = btn.parentNode.querySelectorAll('[data-vdw-filter]');
+        var hiddenN = 0;
+        rows.forEach(function (r, i) {
+          var hide = !expanded && i >= max && !r.classList.contains('is--active');
+          r.style.display = hide ? 'none' : '';
+          if (hide) hiddenN++;
+        });
+        btn.style.display = rows.length > max ? '' : 'none';
+        var label = btn.querySelector('span') || btn;
+        label.textContent = expanded ? 'Toon minder' : 'Toon meer (' + hiddenN + ')';
+      });
+    }
 
     // ---- Matching en score
     function termMatches(rec, t) {
@@ -311,7 +376,53 @@
       updateCounts(scored);
       setActiveButtons();
       renderActive();
+      renderSuggestions(scored, visible.length);
+      renderMore();
       syncUrl();
+
+      var nActive = (state.cat ? 1 : 0) + state.toep.length + (state.bio ? 1 : 0);
+      if (filterCount) filterCount.textContent = nActive ? nActive : '';
+      if (applyBtn) {
+        var al = applyBtn.querySelector('span') || applyBtn;
+        al.textContent = visible.length ? 'Toon ' + visible.length + (visible.length === 1 ? ' product' : ' producten') : 'Geen producten, pas filters aan';
+      }
+      if (clearBtn) clearBtn.classList.toggle('is--visible', !!(input && input.value));
+      syncSideScroll();
+
+      // Na een filterwijziging terug naar de bovenkant van de lijst
+      if (userAction && !(side && side.classList.contains('is--open'))) {
+        var top = list.getBoundingClientRect().top;
+        if (top < 0) window.scrollTo({ top: window.pageYOffset + top - 140, behavior: 'smooth' });
+      }
+      userAction = false;
+    }
+
+    // Lege staat: concrete uitwegen tonen
+    function renderSuggestions(scored, nVisible) {
+      if (!emptySuggest) return;
+      if (nVisible) { emptySuggest.innerHTML = ''; return; }
+      function count(mod, noQuery) {
+        var s = Object.assign({}, state, mod), n = 0;
+        scored.forEach(function (r) { if ((noQuery || r.score > 0) && passes(r.rec, s)) n++; });
+        return n;
+      }
+      var opts = [];
+      if (state.q) opts.push({ k: 'q', label: 'Zonder zoekwoord', n: count({}, true) });
+      if (state.cat) opts.push({ k: 'cat', label: 'Alle categorie\u00ebn', n: count({ cat: '' }) });
+      state.toep.forEach(function (t) {
+        opts.push({ k: 'toep', v: t, label: 'Zonder ' + t, n: count({ toep: state.toep.filter(function (x) { return x !== t; }) }) });
+      });
+      if (state.bio) opts.push({ k: 'bio', label: 'Ook niet-biologisch', n: count({ bio: false }) });
+      var html = opts.filter(function (o) { return o.n > 0; }).map(function (o) {
+        return '<button type="button" class="filter__chip" data-vdw-remove="' + o.k + '"' + (o.v ? ' data-value="' + esc(o.v) + '"' : '') + '>' +
+          esc(o.label) + ' <span class="filter__count">' + o.n + '</span></button>';
+      }).join('');
+      if (state.q && !state.cat && !state.toep.length && !state.bio) {
+        html += ['hooi', 'stro', 'kuilgras', 'mais', 'strooisel'].map(function (t) {
+          return '<button type="button" class="filter__chip" data-vdw-suggest="' + t + '">' + t + '</button>';
+        }).join('');
+      }
+      emptySuggest.innerHTML = html;
     }
 
     // ---- Events
@@ -319,7 +430,8 @@
     if (input) {
       input.addEventListener('input', function () {
         clearTimeout(timer);
-        timer = setTimeout(function () { state.q = input.value.trim(); apply(); }, 120);
+        if (clearBtn) clearBtn.classList.toggle('is--visible', !!input.value);
+        timer = setTimeout(function () { state.q = input.value.trim(); userAction = true; apply(); }, 120);
       });
       input.addEventListener('keydown', function (e) {
         if (e.key === 'Escape') { input.value = ''; state.q = ''; apply(); }
@@ -328,9 +440,32 @@
     }
 
     root.addEventListener('click', function (e) {
+      if (e.target.closest('[data-vdw-backdrop]')) { setSheet(false); return; }
       var b = e.target.closest('button');
       if (!b || !root.contains(b)) return;
-      if (b.hasAttribute('data-vdw-filter')) {
+      if (b.hasAttribute('data-vdw-pick')) {
+        e.preventDefault();
+        var rec = recFor(b);
+        if (!rec) return;
+        var qi = quote.indexOf(rec.name);
+        if (qi > -1) quote.splice(qi, 1); else quote.push(rec.name);
+        saveQuote(); renderQuote();
+        return;
+      }
+      if (b.hasAttribute('data-vdw-quote-clear')) { quote = []; saveQuote(); renderQuote(); return; }
+      if (b.hasAttribute('data-vdw-sheet-open')) { setSheet(true); return; }
+      if (b.hasAttribute('data-vdw-sheet-close')) {
+        setSheet(false);
+        if (b.hasAttribute('data-vdw-apply')) {
+          var t = list.getBoundingClientRect().top;
+          window.scrollTo({ top: window.pageYOffset + t - 140, behavior: 'smooth' });
+        }
+        return;
+      }
+      if (b.hasAttribute('data-vdw-more')) { expanded = !expanded; renderMore(); syncSideScroll(); return; }
+      if (b.hasAttribute('data-vdw-clear')) {
+        state.q = ''; if (input) { input.value = ''; input.focus(); }
+      } else if (b.hasAttribute('data-vdw-filter')) {
         if (b.getAttribute('aria-disabled') === 'true') return;
         var type = attr(b, 'data-vdw-filter'), val = attr(b, 'data-value');
         if (type === 'cat') state.cat = state.cat === val ? '' : val;
@@ -358,10 +493,32 @@
         return;
       }
       e.preventDefault();
+      userAction = true;
       apply();
     });
 
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && side && side.classList.contains('is--open')) setSheet(false);
+    });
+
     apply();
+    renderQuote();
+  }
+
+  /* ------------------------------------------------------------------
+     3. Contactformulier: producten uit de offertelijst invullen
+     ------------------------------------------------------------------ */
+  function prefillContact() {
+    var p;
+    try { p = new URLSearchParams(location.search).get('producten'); } catch (err) { return; }
+    if (!p) return;
+    var field = document.querySelector('textarea[name="Bericht"]');
+    if (!field || field.value) return;
+    var list = p.split('|').filter(Boolean);
+    if (!list.length) return;
+    field.value = 'Graag ontvang ik een offerte voor:\n' +
+      list.map(function (n) { return '- ' + n; }).join('\n') +
+      '\n\nGewenste hoeveelheid en leverdatum: ';
   }
 
   // "/" focust de zoekbalk (eenmalig sitebreed geregistreerd)
@@ -377,6 +534,7 @@
 
   function initAll() {
     document.querySelectorAll('[data-vdw-filter-root]').forEach(initProductFilter);
+    prefillContact();
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initAll);

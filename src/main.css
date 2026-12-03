@@ -96,3 +96,14 @@ mark.vdw-hl {
 .topnav__item:focus-within .topnav__caret { transform: rotate(180deg); }
 .topnav__link.w--current,
 .topnav__item:hover > .topnav__link { background-color: var(--_colors---brand-primary--brand-70, rgba(255, 255, 255, 0.08)); }
+/* ---------- Schaalsysteem begrenzen ----------
+   Het Osmo-schaalsysteem (site custom code) laat de basisgrootte meeschalen met
+   de schermbreedte, maar de bereiken sluiten niet op elkaar aan: 767px gaf 30px
+   tekst, 1024px gaf 11px. Hier dezelfde schaal, maar met een onder- en bovengrens. */
+html body { font-size: clamp(13.5px, 1.111vw, 21px); }                     /* desktop: 16px op 1440 */
+@media screen and (max-width: 991px) { html body { font-size: clamp(15px, 1.92vw, 17px); } }  /* tablet: 16px op 834 */
+@media screen and (max-width: 767px) { html body { font-size: clamp(15px, 3.2vw, 17px); } }   /* mobiel liggend */
+@media screen and (max-width: 479px) { html body { font-size: clamp(14px, 4.1vw, 16.5px); } } /* mobiel: 16px op 390 */
+
+/* Formulieren: native checkbox in huisstijl */
+.checkbox { accent-color: var(--_colors---brand-primary--brand-65, #283a18); }

@@ -107,3 +107,7 @@ html body { font-size: clamp(13.5px, 1.111vw, 21px); }                     /* de
 
 /* Formulieren: native checkbox in huisstijl */
 .checkbox { accent-color: var(--_colors---brand-primary--brand-65, #283a18); }
+/* Mobiel: lange woorden in titels afbreken in plaats van buiten beeld laten lopen */
+@media screen and (max-width: 479px) {
+  h1, h2, h3, [class*="style--h"] { overflow-wrap: break-word; -webkit-hyphens: auto; hyphens: auto; }
+}

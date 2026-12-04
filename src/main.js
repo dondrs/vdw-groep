@@ -580,6 +580,8 @@
           item: item, row: row, vals: vals, i: i,
           stelcon: !!row.querySelector('[data-flag="stelcon"]'),
           komo: !!row.querySelector('[data-flag="komo"]'),
+          ownStelcon: !!row.querySelector('[data-flag="stelcon"]'),
+          ownKomo: !!row.querySelector('[data-flag="komo"]'),
           art: row.getAttribute('data-art') || '', vk: row.getAttribute('data-vk') || '',
           kw: row.getAttribute('data-kwaliteit') || '', wap: row.getAttribute('data-wapening') || ''
         };
@@ -630,8 +632,9 @@
           return cleanLabel(l).toLowerCase() + ' ' + v + (u ? ' ' + u : '');
         }).filter(Boolean);
         if (isPlaten) {
-          r.qname = product.replace(/en$/, '') + ' ' + r.vals[0].toLowerCase() + ' ' + r.vals[1] + '×' + r.vals[2] + '×' + r.vals[3] + ' cm' +
-            (r.vals[4] ? ', aslast ' + r.vals[4] + ' t' : '') + (r.stelcon ? ' (ook Stelcon)' : '');
+          var allSt = r.variants.every(function (m) { return m.ownStelcon; });
+          r.qname = product + ' – ' + r.vals[0].toLowerCase() + ' ' + r.vals[1] + '×' + r.vals[2] + '×' + r.vals[3] + ' cm' +
+            (r.vals[4] ? ', aslast ' + r.vals[4] + ' t' : '') + (allSt ? ' (Stelcon)' : r.stelcon ? ' (standaard of Stelcon)' : '');
         } else {
           r.qname = product + ': ' + r.vals[0] + (parts.length ? ' (' + parts.join(', ') + ')' : '');
         }
@@ -645,8 +648,8 @@
             if (m.vk) bits.push(esc(m.vk));
             if (m.kw) bits.push(esc(m.kw));
             if (m.wap) bits.push('wapening ' + esc(m.wap));
-            if (m.komo) bits.push('KOMO');
-            return '<div class="spec-variant"><strong>' + (m.stelcon ? 'Stelcon-uitvoering' : 'Standaard') + '</strong><span>' + bits.join(' · ') + '</span></div>';
+            if (m.ownKomo) bits.push('KOMO');
+            return '<div class="spec-variant"><strong>' + (m.ownStelcon ? 'Stelcon-uitvoering' : 'Standaard') + '</strong><span>' + bits.join(' · ') + '</span></div>';
           }).join('');
           r.item.appendChild(det);
           r.detail = det;

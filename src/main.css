@@ -127,6 +127,7 @@ html body { font-size: clamp(13.5px, 1.111vw, 21px); }                     /* de
 .spec-variant strong { font-weight: 600; min-width: 9em; }
 .spec-empty a { text-decoration: underline; }
 .spec-resultbar [hidden] { display: none !important; }
+.spec-wrap:not(:has(.w-dyn-item)), [data-vdw-spec-toolbar]:empty { display: none; } /* lege lijsten geen ruimte laten innemen */
 [data-vdw-spec-toolbar] .filter__group { flex-wrap: wrap; }
 @media screen and (max-width: 479px) {
   [data-vdw-spec-toolbar] .filter__group { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-right: -1em; padding-right: 1em; }

@@ -137,3 +137,9 @@ html body { font-size: clamp(13.5px, 1.111vw, 21px); }                     /* de
   .spec-row.is--expandable .spec-actions::after { margin-left: auto; }
   .spec-row > :first-child { grid-column: span 2; }
 }
+
+/* Lege CMS-velden: rij of label niet tonen als er niets in staat */
+.is--speci:has(.u-wrap_vertical_xsmall):not(:has(.u-wrap_vertical_xsmall > :not(.w-dyn-bind-empty))) { display: none; }
+.is--speci:not(:has(.u-wrap_vertical_xsmall)):has(> .p-grey.w-dyn-bind-empty) { display: none; }
+h2.w-dyn-bind-empty { display: none; }
+.swiper__card--category-wrap:has(.w-dyn-bind-empty) { display: none; }

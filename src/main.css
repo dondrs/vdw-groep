@@ -20,27 +20,6 @@ html body { overflow-x: clip; }
   border-color: transparent;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
 }
-   Alleen wat niet in Webflow zelf kan: states die door JS worden gezet
-   en selectors op basis van een ouder-attribuut. */
-
-/* ---------- Algemeen ----------
-   body had overflow-x: hidden, waardoor body een scrollcontainer werd en
-   position: sticky nergens werkte. clip knipt net zo af, zonder dat effect. */
-html body { overflow-x: clip; }
-
-/* ---------- Fourage-producten: filter ---------- */
-[data-vdw-item][hidden] { display: none !important; }
-
-.filter__chip[aria-disabled="true"] { opacity: 0.4; cursor: default; pointer-events: none; }
-.filter__chip:focus-visible { outline: 2px solid var(--_colors---brand-primary--brand-60, #66923a); outline-offset: 2px; }
-.filter__chip.is--active .filter__count { opacity: 0.75; }
-.filter__view .filter__chip { border-color: transparent; background-color: transparent; }
-.filter__view .filter__chip.is--active {
-  background-color: var(--_colors---black-shades--shade-0, #fff);
-  color: var(--_colors---black-shades--shade-60, #191919);
-  border-color: transparent;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
-}
 
 /* Zijbalk-rijen: actieve rij blijft donker bij hover */
 .filter__chip.is--row.is--active,

@@ -20,6 +20,27 @@ html body { overflow-x: clip; }
   border-color: transparent;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
 }
+   Alleen wat niet in Webflow zelf kan: states die door JS worden gezet
+   en selectors op basis van een ouder-attribuut. */
+
+/* ---------- Algemeen ----------
+   body had overflow-x: hidden, waardoor body een scrollcontainer werd en
+   position: sticky nergens werkte. clip knipt net zo af, zonder dat effect. */
+html body { overflow-x: clip; }
+
+/* ---------- Fourage-producten: filter ---------- */
+[data-vdw-item][hidden] { display: none !important; }
+
+.filter__chip[aria-disabled="true"] { opacity: 0.4; cursor: default; pointer-events: none; }
+.filter__chip:focus-visible { outline: 2px solid var(--_colors---brand-primary--brand-60, #66923a); outline-offset: 2px; }
+.filter__chip.is--active .filter__count { opacity: 0.75; }
+.filter__view .filter__chip { border-color: transparent; background-color: transparent; }
+.filter__view .filter__chip.is--active {
+  background-color: var(--_colors---black-shades--shade-0, #fff);
+  color: var(--_colors---black-shades--shade-60, #191919);
+  border-color: transparent;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+}
 
 /* Zijbalk-rijen: actieve rij blijft donker bij hover */
 .filter__chip.is--row.is--active,
@@ -110,4 +131,27 @@ html body { font-size: clamp(13.5px, 1.111vw, 21px); }                     /* de
 /* Mobiel: lange woorden in titels afbreken in plaats van buiten beeld laten lopen */
 @media screen and (max-width: 479px) {
   h1, h2, h3, [class*="style--h"] { overflow-wrap: break-word; -webkit-hyphens: auto; hyphens: auto; }
+}
+
+/* Betonproducten: uitvoeringentabel (opmaak staat in Webflow; dit is wat Webflow niet kan) */
+.spec-row.is--expandable { cursor: pointer; }
+.spec-row.is--expandable .spec-actions::after {
+  content: ""; width: 0.5em; height: 0.5em; margin-left: 0.25em; flex-shrink: 0;
+  border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor;
+  transform: rotate(45deg) translateY(-0.15em); opacity: 0.45; transition: transform 200ms ease;
+}
+.spec-row.is--open .spec-actions::after { transform: rotate(-135deg) translateY(-0.1em); }
+.spec-row.is--open { background-color: #f7f6f2; }
+.spec-row.is--head .spec-actions { min-width: 20em; } /* kop staat op 0.75em: 15em / 0.75 */
+.spec-row:focus-visible { outline: 2px solid var(--_colors---brand-primary--brand-65, #283a18); outline-offset: -2px; }
+.w-dyn-item[hidden], .spec-detail[hidden], .spec-empty[hidden], .spec-row[hidden] { display: none !important; }
+.spec-variant strong { font-weight: 600; min-width: 9em; }
+.spec-empty a { text-decoration: underline; }
+[data-vdw-spec-toolbar] .filter__group { flex-wrap: wrap; }
+@media screen and (max-width: 479px) {
+  [data-vdw-spec-toolbar] .filter__group { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-right: -1em; padding-right: 1em; }
+  [data-vdw-spec-toolbar] .filter__group::-webkit-scrollbar { display: none; }
+  [data-vdw-spec-toolbar] .filter__label { min-width: auto; flex-shrink: 0; }
+  [data-vdw-spec-toolbar] .filter__chip { flex-shrink: 0; }
+  .spec-row.is--expandable .spec-actions::after { margin-left: auto; }
 }

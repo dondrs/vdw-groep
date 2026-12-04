@@ -831,9 +831,18 @@
     input.focus();
   });
 
+  // CMS-kaarten: link naar de eigen detailpagina via data-vdw-base + data-vdw-slug (de API kan geen "Current item"-link zetten)
+  function initItemLinks() {
+    document.querySelectorAll('a[data-vdw-slug][data-vdw-base]').forEach(function (a) {
+      var slug = a.getAttribute('data-vdw-slug');
+      if (slug) a.setAttribute('href', a.getAttribute('data-vdw-base') + slug);
+    });
+  }
+
   function initAll() {
     document.querySelectorAll('[data-vdw-filter-root]').forEach(initProductFilter);
     initSpecTables();
+    initItemLinks();
     prefillContact();
   }
 

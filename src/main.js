@@ -506,6 +506,302 @@
   }
 
   /* ------------------------------------------------------------------
+     4. Betonproducten: uitvoeringentabel
+     Rijen, stijlen en badges staan in Webflow (Spec-row, Spec-badge, ...).
+     Dit script voegt toe wat Webflow niet kan: kolomkoppen, Stelcon-
+     duplicaten samenvoegen, sorteren, filteren, details en offertelijst.
+     ------------------------------------------------------------------ */
+  var STELCON_MAP = {
+    'stelcon glad': 'Glad',
+    'stelcon ruw - mat gebezemd': 'Gebezemd structuur',
+    'stelcon ruw - écht gebezemd': 'Gebezemd',
+    'stelcon ruw - echt gebezemd': 'Gebezemd',
+    'stelcon ruw - traanplaatmotief': 'Traanplaat',
+    'stelcon hoeklijn': 'Hoekrand',
+    'stelcon kavelpad': 'Kavelpad'
+  };
+  function numOf(v) { var n = parseFloat(String(v).replace(',', '.')); return isNaN(n) ? Infinity : n; }
+  function cleanLabel(l) { return l.replace(/\s*\(.*?\)\s*/g, '').trim(); }
+  function unitOf(l) { var m = l.match(/\((.*?)\)/); return m ? m[1] : ''; }
+
+  function initSpecTables() {
+    var lists = Array.prototype.filter.call(document.querySelectorAll('.spec-list'), function (l) {
+      return !l.hasAttribute('data-vdw-spec-ready') && l.querySelector('.spec-row');
+    });
+    if (!lists.length) return;
+    var h1 = document.querySelector('h1');
+    var product = h1 ? h1.textContent.trim() : 'Betonproduct';
+    var toolbar = document.querySelector('[data-vdw-spec-toolbar]');
+    var quoteBar = document.querySelector('[data-vdw-quotebar]');
+    var quote = [];
+    try { quote = JSON.parse(localStorage.getItem('vdw-quote') || '[]') || []; } catch (err) { quote = []; }
+    var allRecs = [];
+
+    function saveQuote() { try { localStorage.setItem('vdw-quote', JSON.stringify(quote)); } catch (err) { /* */ } }
+    function renderQuote() {
+      allRecs.forEach(function (r) {
+        var b = r.row.querySelector('[data-vdw-pick]');
+        if (!b) return;
+        var on = quote.indexOf(r.qname) > -1;
+        b.classList.toggle('is--active', on);
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        (b.querySelector('span') || b).textContent = on ? '✓ In offerte' : '+ Offerte';
+      });
+      if (!quoteBar) return;
+      quoteBar.classList.toggle('is--visible', quote.length > 0);
+      var c = quoteBar.querySelector('[data-vdw-quote-count]');
+      if (c) c.textContent = quote.length + (quote.length === 1 ? ' product geselecteerd' : ' producten geselecteerd');
+      var a = quoteBar.querySelector('[data-vdw-quote-link]');
+      if (a) a.setAttribute('href', '/contact?producten=' + encodeURIComponent(quote.join('|')));
+    }
+
+    lists.forEach(function (list, li) {
+      list.setAttribute('data-vdw-spec-ready', '');
+      var items = Array.prototype.slice.call(list.children);
+      var first = list.querySelector('.spec-row');
+      var cells0 = Array.prototype.filter.call(first.children, function (c) { return !c.classList.contains('spec-actions'); });
+      var labels = cells0.map(function (c) { var l = c.querySelector('.spec-label'); return l ? l.textContent.trim() : ''; });
+      var isPlaten = first.hasAttribute('data-art');
+      if (isPlaten) labels[0] = 'Afwerking';
+
+      // Records
+      var recs = items.map(function (item, i) {
+        var row = item.querySelector('.spec-row');
+        if (!row) return null;
+        var cells = Array.prototype.filter.call(row.children, function (c) { return !c.classList.contains('spec-actions'); });
+        var vals = cells.map(function (c) { var v = c.querySelector('.spec-value'); return v ? v.textContent.trim() : ''; });
+        cells.forEach(function (c, ci) {
+          var v = c.querySelector('.spec-value');
+          if (v && !v.textContent.trim()) v.textContent = '–';
+          var l = c.querySelector('.spec-label');
+          if (l && ci === 0 && isPlaten) l.textContent = 'Afwerking';
+        });
+        return {
+          item: item, row: row, vals: vals, i: i,
+          stelcon: !!row.querySelector('[data-flag="stelcon"]'),
+          komo: !!row.querySelector('[data-flag="komo"]'),
+          art: row.getAttribute('data-art') || '', vk: row.getAttribute('data-vk') || '',
+          kw: row.getAttribute('data-kwaliteit') || '', wap: row.getAttribute('data-wapening') || ''
+        };
+      }).filter(Boolean);
+
+      // Betonplaten: Stelcon- en standaardvariant samenvoegen
+      if (isPlaten) {
+        var groups = {}, order = [];
+        recs.forEach(function (r) {
+          var t = r.vals[0], generic = STELCON_MAP[t.toLowerCase()] || t;
+          var key = [generic, r.vals[1], r.vals[2], r.vals[3], r.vals[4]].join('|');
+          if (!groups[key]) { groups[key] = { generic: generic, members: [] }; order.push(key); }
+          groups[key].members.push(r);
+        });
+        recs = order.map(function (k) {
+          var g = groups[k];
+          var keep = g.members.filter(function (m) { return !m.stelcon; })[0] || g.members[0];
+          g.members.forEach(function (m) { if (m !== keep) m.item.parentNode.removeChild(m.item); });
+          keep.vals[0] = g.generic;
+          keep.row.querySelector('.spec-value').textContent = g.generic;
+          keep.variants = g.members;
+          keep.stelcon = g.members.some(function (m) { return m.stelcon; });
+          keep.komo = g.members.some(function (m) { return m.komo; });
+          var act = keep.row.querySelector('.spec-actions');
+          var btn = act && act.querySelector('[data-vdw-pick]');
+          [['stelcon', 'Stelcon'], ['komo', 'KOMO']].forEach(function (f) {
+            if (!act || !keep[f[0]] || act.querySelector('[data-flag="' + f[0] + '"]')) return;
+            var b = document.createElement('div');
+            b.className = 'spec-badge'; b.setAttribute('data-flag', f[0]); b.textContent = f[1];
+            act.insertBefore(b, btn);
+          });
+          return keep;
+        });
+        // Sorteren: afwerking, dan lengte, breedte, dikte
+        recs.sort(function (a, b) {
+          if (a.vals[0] !== b.vals[0]) return a.vals[0].localeCompare(b.vals[0], 'nl');
+          for (var c = 1; c < 5; c++) { var d = numOf(a.vals[c]) - numOf(b.vals[c]); if (d) return d; }
+          return 0;
+        });
+        recs.forEach(function (r) { list.appendChild(r.item); });
+      }
+
+      // Offertenaam en details per regel
+      recs.forEach(function (r) {
+        var parts = labels.slice(1).map(function (l, k) {
+          var v = r.vals[k + 1]; if (!v) return '';
+          var u = unitOf(l);
+          return cleanLabel(l).toLowerCase() + ' ' + v + (u ? ' ' + u : '');
+        }).filter(Boolean);
+        if (isPlaten) {
+          r.qname = product.replace(/en$/, '') + ' ' + r.vals[0].toLowerCase() + ' ' + r.vals[1] + '×' + r.vals[2] + '×' + r.vals[3] + ' cm' +
+            (r.vals[4] ? ', aslast ' + r.vals[4] + ' t' : '') + (r.stelcon ? ' (ook Stelcon)' : '');
+        } else {
+          r.qname = product + ': ' + r.vals[0] + (parts.length ? ' (' + parts.join(', ') + ')' : '');
+        }
+        if (r.variants) {
+          var det = document.createElement('div');
+          det.className = 'spec-detail';
+          det.hidden = true;
+          det.innerHTML = r.variants.map(function (m) {
+            var bits = [];
+            if (m.art) bits.push('art.nr. ' + esc(m.art));
+            if (m.vk) bits.push(esc(m.vk));
+            if (m.kw) bits.push(esc(m.kw));
+            if (m.wap) bits.push('wapening ' + esc(m.wap));
+            if (m.komo) bits.push('KOMO');
+            return '<div class="spec-variant"><strong>' + (m.stelcon ? 'Stelcon-uitvoering' : 'Standaard') + '</strong><span>' + bits.join(' · ') + '</span></div>';
+          }).join('');
+          r.item.appendChild(det);
+          r.detail = det;
+          r.row.classList.add('is--expandable');
+          r.row.setAttribute('tabindex', '0');
+          r.row.setAttribute('aria-expanded', 'false');
+        }
+        allRecs.push(r);
+      });
+
+      // Kolomkoppen
+      var head = document.createElement('div');
+      head.className = 'spec-row is--head';
+      head.setAttribute('aria-hidden', 'true');
+      head.innerHTML = labels.map(function (l) { return '<div>' + esc(l) + '</div>'; }).join('') + '<div class="spec-actions"></div>';
+      list.insertBefore(head, list.firstChild);
+
+      // Filters (alleen bij lange lijsten, alleen in de eerste lijst met toolbar)
+      if (!toolbar || toolbar.hasAttribute('data-vdw-spec-ready') || recs.length < 9) return;
+      toolbar.setAttribute('data-vdw-spec-ready', '');
+      var dims = [];
+      if (isPlaten) {
+        dims.push({ key: 'afw', label: 'Afwerking', get: function (r) { return r.vals[0]; } });
+        dims.push({ key: 'fmt', label: 'Formaat (cm)', get: function (r) { return r.vals[1] + ' × ' + r.vals[2]; }, num: function (v) { var p = v.split(' × '); return numOf(p[0]) * 10000 + numOf(p[1]); } });
+        dims.push({ key: 'dik', label: 'Dikte (cm)', get: function (r) { return r.vals[3]; }, num: numOf });
+        dims.push({ key: 'asl', label: 'Aslast (ton)', get: function (r) { return r.vals[4]; }, num: numOf });
+      } else {
+        labels.forEach(function (l, k) {
+          var set = {}; recs.forEach(function (r) { if (r.vals[k]) set[r.vals[k]] = 1; });
+          var n = Object.keys(set).length;
+          if (n >= 2 && n <= 12 && n < recs.length * 0.8) dims.push({ key: 'c' + k, label: l, get: function (r) { return r.vals[k]; }, num: k ? numOf : null });
+        });
+      }
+      var state = {}; dims.forEach(function (d) { state[d.key] = []; });
+      state.stelcon = false; state.komo = false;
+      var hasStelcon = recs.some(function (r) { return r.stelcon; });
+      var hasKomo = recs.some(function (r) { return r.komo; });
+
+      function passes(r, skip) {
+        for (var i = 0; i < dims.length; i++) {
+          var d = dims[i]; if (d.key === skip || !state[d.key].length) continue;
+          if (state[d.key].indexOf(d.get(r)) < 0) return false;
+        }
+        if (skip !== 'stelcon' && state.stelcon && !r.stelcon) return false;
+        if (skip !== 'komo' && state.komo && !r.komo) return false;
+        return true;
+      }
+
+      var html = '';
+      dims.forEach(function (d) {
+        var set = {}; recs.forEach(function (r) { var v = d.get(r); if (v) set[v] = 1; });
+        var vals = Object.keys(set).sort(function (a, b) { return d.num ? d.num(a) - d.num(b) : a.localeCompare(b, 'nl'); });
+        html += '<div class="filter__group"><div class="filter__label">' + esc(d.label) + '</div>' +
+          vals.map(function (v) {
+            return '<button type="button" class="filter__chip" data-spec-dim="' + d.key + '" data-value="' + esc(v) + '"><span>' + esc(v) + '</span><span class="filter__count" data-spec-count></span></button>';
+          }).join('') + '</div>';
+      });
+      if (hasStelcon || hasKomo) {
+        html += '<div class="filter__group"><div class="filter__label">Kenmerk</div>' +
+          (hasStelcon ? '<button type="button" class="filter__chip" data-spec-flag="stelcon"><span>Stelcon</span><span class="filter__count" data-spec-count></span></button>' : '') +
+          (hasKomo ? '<button type="button" class="filter__chip" data-spec-flag="komo"><span>KOMO-gecertificeerd</span><span class="filter__count" data-spec-count></span></button>' : '') + '</div>';
+      }
+      html += '<div class="spec-resultbar"><div data-spec-result></div><button type="button" class="filter__chip" data-spec-reset hidden><span>Wis filters</span></button></div>';
+      toolbar.innerHTML = html;
+
+      var empty = document.createElement('div');
+      empty.className = 'spec-empty';
+      empty.hidden = true;
+      empty.innerHTML = 'Geen uitvoering met deze combinatie. <a href="/contact">Vraag naar maatwerk of voorraad →</a>';
+      list.appendChild(empty);
+
+      function apply() {
+        var n = 0;
+        recs.forEach(function (r) { var ok = passes(r); r.item.hidden = !ok; if (ok) n++; });
+        toolbar.querySelectorAll('[data-spec-dim]').forEach(function (b) {
+          var k = b.getAttribute('data-spec-dim'), v = b.getAttribute('data-value');
+          var d = dims.filter(function (x) { return x.key === k; })[0];
+          var on = state[k].indexOf(v) > -1;
+          var c = recs.filter(function (r) { return passes(r, k) && d.get(r) === v; }).length;
+          b.classList.toggle('is--active', on);
+          b.setAttribute('aria-pressed', on ? 'true' : 'false');
+          b.setAttribute('aria-disabled', !on && !c ? 'true' : 'false');
+          b.querySelector('[data-spec-count]').textContent = c;
+        });
+        toolbar.querySelectorAll('[data-spec-flag]').forEach(function (b) {
+          var f = b.getAttribute('data-spec-flag');
+          var c = recs.filter(function (r) { return passes(r, f) && r[f]; }).length;
+          b.classList.toggle('is--active', state[f]);
+          b.setAttribute('aria-pressed', state[f] ? 'true' : 'false');
+          b.setAttribute('aria-disabled', !state[f] && !c ? 'true' : 'false');
+          b.querySelector('[data-spec-count]').textContent = c;
+        });
+        var active = state.stelcon || state.komo || dims.some(function (d) { return state[d.key].length; });
+        toolbar.querySelector('[data-spec-result]').innerHTML = '<strong>' + n + '</strong> van ' + recs.length + ' uitvoeringen';
+        toolbar.querySelector('[data-spec-reset]').hidden = !active;
+        empty.hidden = n > 0;
+        head.hidden = n === 0;
+      }
+
+      toolbar.addEventListener('click', function (e) {
+        var b = e.target.closest('button'); if (!b) return;
+        if (b.getAttribute('aria-disabled') === 'true') return;
+        if (b.hasAttribute('data-spec-dim')) {
+          var k = b.getAttribute('data-spec-dim'), v = b.getAttribute('data-value'), i = state[k].indexOf(v);
+          if (i > -1) state[k].splice(i, 1); else state[k].push(v);
+        } else if (b.hasAttribute('data-spec-flag')) {
+          var f = b.getAttribute('data-spec-flag'); state[f] = !state[f];
+        } else if (b.hasAttribute('data-spec-reset')) {
+          dims.forEach(function (d) { state[d.key] = []; }); state.stelcon = false; state.komo = false;
+        } else return;
+        apply();
+      });
+      apply();
+    });
+
+    function toggleDetail(r) {
+      if (!r || !r.detail) return;
+      var open = r.detail.hidden;
+      r.detail.hidden = !open;
+      r.row.setAttribute('aria-expanded', open ? 'true' : 'false');
+      r.row.classList.toggle('is--open', open);
+    }
+    function recOf(el) { for (var i = 0; i < allRecs.length; i++) if (allRecs[i].row.contains(el)) return allRecs[i]; return null; }
+
+    document.querySelectorAll('.spec-list').forEach(function (list) {
+      if (list.hasAttribute('data-vdw-spec-bound')) return;
+      list.setAttribute('data-vdw-spec-bound', '');
+      list.addEventListener('click', function (e) {
+        var pick = e.target.closest('[data-vdw-pick]');
+        var r = recOf(e.target);
+        if (!r) return;
+        if (pick) {
+          e.preventDefault();
+          var qi = quote.indexOf(r.qname);
+          if (qi > -1) quote.splice(qi, 1); else quote.push(r.qname);
+          saveQuote(); renderQuote();
+          return;
+        }
+        toggleDetail(r);
+      });
+      list.addEventListener('keydown', function (e) {
+        if ((e.key === 'Enter' || e.key === ' ') && e.target.classList && e.target.classList.contains('is--expandable')) {
+          e.preventDefault(); toggleDetail(recOf(e.target));
+        }
+      });
+    });
+    if (quoteBar && !quoteBar.hasAttribute('data-vdw-spec-bound')) {
+      quoteBar.setAttribute('data-vdw-spec-bound', '');
+      var clr = quoteBar.querySelector('[data-vdw-quote-clear]');
+      if (clr) clr.addEventListener('click', function () { quote = []; saveQuote(); renderQuote(); });
+    }
+    renderQuote();
+  }
+
+  /* ------------------------------------------------------------------
      3. Contactformulier: producten uit de offertelijst invullen
      ------------------------------------------------------------------ */
   function prefillContact() {
@@ -534,6 +830,7 @@
 
   function initAll() {
     document.querySelectorAll('[data-vdw-filter-root]').forEach(initProductFilter);
+    initSpecTables();
     prefillContact();
   }
 

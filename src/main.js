@@ -1099,9 +1099,10 @@
       if (!t) return;
       if (t.hasAttribute('data-vdw-search-q')) { e.preventDefault(); openCmdk(t.getAttribute('data-vdw-search-q')); }
       else if (t.hasAttribute('data-vdw-search-open')) { e.preventDefault(); openCmdk(); }
-      else {
-        var inp = t.closest('[data-vdw-search]') ? t.closest('[data-vdw-search]').querySelector('[data-vdw-search-input]') : null;
-        if (t.hasAttribute('data-vdw-search-go') || e.target === t) { e.preventDefault(); openCmdk(inp ? inp.value : ''); }
+      else if (!e.target.closest('[data-vdw-search-input]')) {
+        var form = t.closest('[data-vdw-search-form]') || t;
+        var inp = form.querySelector('[data-vdw-search-input]');
+        e.preventDefault(); openCmdk(inp ? inp.value : '');
       }
     });
     document.addEventListener('focusin', function (e) {

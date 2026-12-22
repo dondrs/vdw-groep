@@ -1144,7 +1144,8 @@
         tl.fromTo(h1, { yPercent: 60, clipPath: 'inset(0% 0% 100% 0%)' }, { yPercent: 0, clipPath: 'inset(-20% -5% -20% -5%)', duration: 1.1, clearProps: 'clipPath,transform' }, 0.1);
       } else {
         var split = SplitText.create(h1, { type: 'lines', mask: 'lines', linesClass: 'vdw-line' });
-        tl.from(split.lines, { yPercent: 110, duration: 1.1, stagger: 0.08, onComplete: function () { split.revert(); } }, 0.1);
+        tl.from(split.lines, { yPercent: 110, duration: 1.1, stagger: 0.08 }, 0.1);
+        tl.eventCallback('onComplete', function () { split.revert(); });
       }
     }
     if (rest.length) tl.from(rest, { y: '1.25em', autoAlpha: 0, duration: 0.9, stagger: 0.07 }, 0.35);

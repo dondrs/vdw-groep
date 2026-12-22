@@ -1124,13 +1124,140 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initAll);
   else initAll();
 
-  // Barba (paginatransities): opnieuw initialiseren na elke paginawissel
-  function hookBarba() {
-    if (window.barba && window.barba.hooks && !hookBarba.done) {
-      hookBarba.done = true;
-      window.barba.hooks.afterEnter(function () { setTimeout(initAll, 0); });
+  // ---- Hero-intro: tekst schuift vanuit een mask omhoog
+  var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function animateHero(scope) {
+    if (!window.gsap || reduceMotion) return;
+    var root = scope || document.querySelector('[data-barba="container"]') || document;
+    var hero = root.querySelector('section');
+    if (!hero || hero._vdwHero) return;
+    hero._vdwHero = true;
+    var rest = [].slice.call(hero.querySelectorAll('.eyebrow__wrap, .wm__count, h1 ~ p, .wm__hero-text, .search__wrap, .search__bar, .wm__filters, .btn-icon-link, .button-icon, .breadcrumbs'))
+      .filter(function (el, i, arr) {
+        if (el.closest('.twostep-nav')) return false;
+        return !arr.some(function (o) { return o !== el && o.contains(el); });
+      });
+    var h1 = hero.querySelector('h1');
+    var tl = gsap.timeline({ defaults: { ease: 'expo.out' } });
+    if (h1) {
+      if (h1.querySelector('.rotating-word') || !window.SplitText) {
+        tl.fromTo(h1, { yPercent: 60, clipPath: 'inset(0% 0% 100% 0%)' }, { yPercent: 0, clipPath: 'inset(-20% -5% -20% -5%)', duration: 1.1, clearProps: 'clipPath,transform' }, 0.1);
+      } else {
+        var split = SplitText.create(h1, { type: 'lines', mask: 'lines', linesClass: 'vdw-line' });
+        tl.from(split.lines, { yPercent: 110, duration: 1.1, stagger: 0.08, onComplete: function () { split.revert(); } }, 0.1);
+      }
     }
+    if (rest.length) tl.from(rest, { y: '1.25em', autoAlpha: 0, duration: 0.9, stagger: 0.07 }, 0.35);
+    var img = hero.querySelector('.hero_bg-image, .card__img, .bg--element');
+    if (img) tl.from(img, { scale: 1.08, duration: 1.6, ease: 'power3.out' }, 0);
   }
-  hookBarba();
-  window.addEventListener('load', hookBarba);
+
+  // ---- Paginatransities (Barba): fade, menu blijft staan
+  function closeNav() {
+    var st = document.querySelector('[data-nav-status]');
+    if (st) st.setAttribute('data-nav-status', 'not-active');
+    var de = document.documentElement;
+    de.classList.add('vdw-nav-lock');
+    var unlock = function () { de.classList.remove('vdw-nav-lock'); window.removeEventListener('mousemove', unlock); };
+    setTimeout(function () { window.addEventListener('mousemove', unlock); }, 700);
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  }
+
+  function setCurrentLinks() {
+    var path = location.pathname.replace(/\/$/, '') || '/';
+    document.querySelectorAll('a[href]').forEach(function (a) {
+      if (a.closest('[data-barba="container"]')) return;
+      var href = a.getAttribute('href');
+      if (!href || href.charAt(0) !== '/') return;
+      var p = href.split(/[?#]/)[0].replace(/\/$/, '') || '/';
+      var on = p === path;
+      a.classList.toggle('w--current', on);
+      if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+    });
+  }
+
+  var GLOBAL_SCRIPT = /initCursorMarqueeEffect|initTwostepScalingNavigation|gsap\.registerPlugin|new Lenis|function initNavigation|barba/;
+  function runScripts(nextHtml, container) {
+    var doc = new DOMParser().parseFromString(nextHtml, 'text/html');
+    var page = doc.documentElement.getAttribute('data-wf-page');
+    if (page) document.documentElement.setAttribute('data-wf-page', page);
+    var codes = [];
+    container.querySelectorAll('script').forEach(function (s) { if (!s.src && s.textContent.trim()) codes.push(s.textContent); });
+    doc.querySelectorAll('body script').forEach(function (s) {
+      if (s.src || s.closest('[data-barba="container"]')) return;
+      if (s.closest('.w-embed') && !s.closest('[data-barba="container"]') && GLOBAL_SCRIPT.test(s.textContent)) return;
+      if (s.textContent.trim()) codes.push(s.textContent);
+    });
+    codes.forEach(function (code) {
+      if (GLOBAL_SCRIPT.test(code)) return;
+      var add = document.addEventListener;
+      document.addEventListener = function (t, f, o) {
+        if (t === 'DOMContentLoaded') { try { f(); } catch (err) { console.warn(err); } return; }
+        return add.call(document, t, f, o);
+      };
+      try { (0, eval)('(function(){' + code + '\n})()'); } catch (err) { console.warn('[vdw] script', err); }
+      finally { document.addEventListener = add; }
+    });
+  }
+
+  function reinitWebflow() {
+    var W = window.Webflow;
+    if (!W) return;
+    try { W.destroy(); W.ready(); var ix = W.require && W.require('ix2'); if (ix) ix.init(); } catch (err) { console.warn(err); }
+  }
+
+  function initBarba() {
+    if (initBarba.done || !window.barba || !window.gsap) return;
+    if (document.documentElement.classList.contains('w-editor') || window.self !== window.top) return;
+    if (!document.querySelector('[data-barba="wrapper"]') || !document.querySelector('[data-barba="container"]')) return;
+    initBarba.done = true;
+    if ('scrollRestoration' in history) history.scrollRestoration = 'manual';
+
+    document.addEventListener('click', function (e) {
+      var a = e.target.closest && e.target.closest('a[href]');
+      if (a && a.closest('.twostep-nav, [data-twostep-nav]')) closeNav();
+    }, true);
+
+    barba.init({
+      preventRunning: true,
+      timeout: 8000,
+      prevent: function (d) {
+        var el = d.el, href = d.href || '';
+        if (!el) return false;
+        if (el.hasAttribute('data-barba-prevent') || el.closest('[data-barba-prevent]')) return true;
+        if (/\.(pdf|jpe?g|png|webp|zip|docx?|xlsx?)(\?|$)/i.test(href)) return true;
+        if (/\/zoekindex/.test(href)) return true;
+        return false;
+      },
+      transitions: [{
+        name: 'fade',
+        leave: function (d) {
+          closeNav();
+          return gsap.to(d.current.container, { autoAlpha: 0, duration: 0.35, ease: 'power2.inOut' });
+        },
+        enter: function (d) {
+          d.current.container.style.display = 'none';
+          window.scrollTo(0, 0);
+          try { if (typeof lenis !== 'undefined') lenis.scrollTo(0, { immediate: true, force: true }); } catch (err) {}
+          gsap.set(d.next.container, { autoAlpha: 0 });
+          animateHero(d.next.container);
+          return gsap.to(d.next.container, { autoAlpha: 1, duration: 0.45, ease: 'power2.out' });
+        }
+      }]
+    });
+
+    barba.hooks.after(function (d) {
+      setCurrentLinks();
+      runScripts(d.next.html, d.next.container);
+      reinitWebflow();
+      setTimeout(initAll, 0);
+      if (window.ScrollTrigger) setTimeout(function () { ScrollTrigger.refresh(); }, 100);
+      gsap.set(d.next.container, { clearProps: 'opacity,visibility' });
+    });
+  }
+
+  function boot() { animateHero(); initBarba(); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+  window.addEventListener('load', initBarba);
 })();

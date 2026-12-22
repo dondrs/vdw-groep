@@ -154,3 +154,42 @@ h2.w-dyn-bind-empty { display: none; }
 @media screen and (max-width: 479px) {
   .wm__specs { grid-template-columns: repeat(3, 1fr); row-gap: 0.5em; }
 }
+
+/* Zoeken: command palette (Cmd/Ctrl+K). Wordt door JS opgebouwd, daarom hier i.p.v. in Webflow */
+.vdw-cmdk { position: fixed; inset: 0; z-index: 10000; display: flex; justify-content: center; align-items: flex-start; padding: 12vh 1em 1em; font-size: 1em; }
+.vdw-cmdk[hidden] { display: none; }
+html.vdw-cmdk-open { overflow: hidden; }
+.vdw-cmdk__backdrop { position: absolute; inset: 0; background: rgba(20, 29, 12, 0.55); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); animation: vdwFade .15s ease-out; }
+.vdw-cmdk__panel { position: relative; width: 100%; max-width: 40em; max-height: 72vh; display: flex; flex-direction: column; background: #fff; color: #1e2b12; border-radius: 1em; box-shadow: 0 30px 80px -20px rgba(0,0,0,.5); overflow: hidden; animation: vdwPop .16s ease-out; }
+.vdw-cmdk__head { display: flex; align-items: center; gap: .75em; padding: .9em 1.1em; border-bottom: 1px solid #ececec; color: #7f7f7f; }
+.vdw-cmdk__input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: inherit; font-size: 1.15em; color: #1e2b12; padding: .3em 0; }
+.vdw-cmdk__input::-webkit-search-cancel-button { display: none; }
+.vdw-cmdk__esc { font: inherit; font-size: .75em; color: #7f7f7f; background: #f2f2f2; border: 1px solid #d8d8d8; border-radius: .4em; padding: .2em .55em; cursor: pointer; }
+.vdw-cmdk__list { overflow-y: auto; padding: .4em .5em .6em; overscroll-behavior: contain; }
+.vdw-cmdk__group { font-size: .72em; letter-spacing: .06em; text-transform: uppercase; color: #7f7f7f; padding: .9em .7em .35em; }
+.vdw-cmdk__item { display: flex; align-items: center; justify-content: space-between; gap: 1em; padding: .65em .75em; border-radius: .4em; color: inherit; text-decoration: none; }
+.vdw-cmdk__item.is--sel { background: #f5f9f0; box-shadow: inset 3px 0 0 #66923a; }
+.vdw-cmdk__txt { display: flex; flex-direction: column; min-width: 0; }
+.vdw-cmdk__name { font-weight: 500; }
+.vdw-cmdk__desc { font-size: .82em; color: #7f7f7f; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vdw-cmdk__tag { flex: none; font-size: .72em; padding: .2em .6em; border-radius: 100vw; background: #f2f2f2; color: #4c4c4c; }
+.vdw-cmdk__tag.is--walmarkt { background: #e0eed3; color: #32481e; }
+.vdw-cmdk__tag.is--beton { background: #ececec; }
+.vdw-cmdk__chips { display: flex; flex-wrap: wrap; gap: .4em; padding: .2em .7em .4em; }
+.vdw-cmdk__chip { font: inherit; font-size: .85em; padding: .35em .8em; border-radius: 100vw; border: 1px solid #d8d8d8; background: #fff; color: #1e2b12; cursor: pointer; }
+.vdw-cmdk__chip:hover { background: #f5f9f0; border-color: #b9d79b; }
+.vdw-cmdk__msg { padding: 1.5em 1em; text-align: center; color: #4c4c4c; line-height: 1.6; }
+.vdw-cmdk__msg a, .vdw-cmdk__foot a { color: #66923a; }
+.vdw-cmdk__foot { display: flex; gap: 1.25em; flex-wrap: wrap; padding: .65em 1.1em; border-top: 1px solid #ececec; font-size: .75em; color: #7f7f7f; }
+.vdw-cmdk__foot span:last-child { margin-left: auto; }
+.vdw-cmdk__foot kbd { font: inherit; padding: .05em .4em; margin-right: .2em; border: 1px solid #d8d8d8; border-radius: .3em; background: #f7f7f7; }
+@keyframes vdwFade { from { opacity: 0; } }
+@keyframes vdwPop { from { opacity: 0; transform: translateY(-6px) scale(.985); } }
+@media (max-width: 479px) {
+  .vdw-cmdk { padding: 0; align-items: stretch; }
+  .vdw-cmdk__panel { max-width: none; max-height: none; height: 100%; border-radius: 0; }
+  .vdw-cmdk__foot span:not(:last-child) { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .vdw-cmdk__backdrop, .vdw-cmdk__panel { animation: none; } }
+.search__input::-webkit-search-cancel-button { display: none; }
+.wm__nohits { margin-top: 1.5em; padding: 1.25em 1.5em; border-radius: 1em; background: #f5f9f0; color: #32481e; }

@@ -1139,16 +1139,30 @@
       });
     var h1 = hero.querySelector('h1');
     var tl = gsap.timeline({ defaults: { ease: 'expo.out' } });
+    var split = null;
     if (h1) {
       if (h1.querySelector('.rotating-word') || !window.SplitText) {
         tl.fromTo(h1, { yPercent: 60, clipPath: 'inset(0% 0% 100% 0%)' }, { yPercent: 0, clipPath: 'inset(-20% -5% -20% -5%)', duration: 1.1, clearProps: 'clipPath,transform' }, 0.1);
       } else {
-        var split = SplitText.create(h1, { type: 'lines', mask: 'lines', linesClass: 'vdw-line' });
+        split = SplitText.create(h1, { type: 'lines', mask: 'lines', linesClass: 'vdw-line' });
         tl.from(split.lines, { yPercent: 110, duration: 1.1, stagger: 0.08 }, 0.1);
-        tl.eventCallback('onComplete', function () { split.revert(); });
       }
     }
+    // Knoppen in een tijdelijke wrapper animeren: Webflow-interacties op de knop zelf zouden de tween afbreken
+    var unwrap = [];
+    rest = rest.map(function (el) {
+      if (!el.matches('.btn-icon-link, .button-icon')) return el;
+      var w = document.createElement('div');
+      w.style.display = 'inline-flex';
+      el.parentNode.insertBefore(w, el); w.appendChild(el);
+      unwrap.push(w);
+      return w;
+    });
     if (rest.length) tl.from(rest, { y: '1.25em', autoAlpha: 0, duration: 0.9, stagger: 0.07 }, 0.35);
+    tl.eventCallback('onComplete', function () {
+      if (split) split.revert();
+      unwrap.forEach(function (w) { if (w.parentNode) { w.parentNode.insertBefore(w.firstChild, w); w.parentNode.removeChild(w); } });
+    });
     var img = hero.querySelector('.hero_bg-image, .card__img, .bg--element');
     if (img) tl.from(img, { scale: 1.08, duration: 1.6, ease: 'power3.out' }, 0);
   }

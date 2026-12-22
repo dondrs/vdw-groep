@@ -839,7 +839,7 @@
     });
   }
 
-  // Walmarkt: WhatsApp-link per partij + filter per soort
+  // Walmarkt: WhatsApp-link per partij, filter per soort, zoeken en teller
   var WM_ORDER = ['Kuilgras', 'Hooi', 'Stro', 'Maïs', 'Strooisel', 'Bijproduct', 'Beton', 'Overig'];
   function initWalmarkt() {
     document.querySelectorAll('a[data-vdw-wa]').forEach(function (a) {
@@ -848,37 +848,267 @@
       a.setAttribute('href', 'https://wa.me/31683775050?text=' + encodeURIComponent(msg));
     });
     var bar = document.querySelector('[data-vdw-wm-filter]');
-    if (!bar || bar.getAttribute('data-ready')) return;
-    bar.setAttribute('data-ready', '1');
+    var input = document.querySelector('[data-vdw-wm-search]');
+    var countEl = document.querySelector('[data-vdw-wm-count]');
     var items = [].slice.call(document.querySelectorAll('[data-wm-soort]'));
+    var root = bar || input;
+    if (!root || root.getAttribute('data-ready')) return;
+    root.setAttribute('data-ready', '1');
     var counts = {};
-    items.forEach(function (it) { var s = (it.getAttribute('data-wm-soort') || '').trim(); if (s) counts[s] = (counts[s] || 0) + 1; });
+    items.forEach(function (it) {
+      var s = (it.getAttribute('data-wm-soort') || '').trim(); if (s) counts[s] = (counts[s] || 0) + 1;
+      it._txt = norm(it.textContent);
+    });
     var soorten = Object.keys(counts).sort(function (a, b) {
       var ia = WM_ORDER.indexOf(a), ib = WM_ORDER.indexOf(b);
       return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
     });
-    if (items.length < 2 || soorten.length < 2) { bar.hidden = true; return; }
-    var active = '';
+    var active = '', q = '';
     function chip(label, val, n) {
       return '<button type="button" class="filter__chip" data-wm-val="' + esc(val) + '"><span>' + esc(label) + '</span><span class="filter__count">' + n + '</span></button>';
     }
-    bar.innerHTML = chip('Alles', '', items.length) + soorten.map(function (s) { return chip(s, s, counts[s]); }).join('');
+    if (bar) {
+      if (items.length < 2 || soorten.length < 2) bar.hidden = true;
+      else bar.innerHTML = chip('Alles', '', items.length) + soorten.map(function (s) { return chip(s, s, counts[s]); }).join('');
+    }
+    var empty = document.createElement('p');
+    empty.className = 'wm__nohits';
+    empty.hidden = true;
+    var grid = items.length ? items[0].parentNode : null;
+    if (grid) grid.parentNode.insertBefore(empty, grid.nextSibling);
     function apply() {
-      items.forEach(function (it) { it.hidden = !!active && (it.getAttribute('data-wm-soort') || '').trim() !== active; });
-      bar.querySelectorAll('[data-wm-val]').forEach(function (b) {
+      var toks = norm(q).split(' ').filter(Boolean), shown = 0;
+      items.forEach(function (it) {
+        var ok = (!active || (it.getAttribute('data-wm-soort') || '').trim() === active) &&
+          toks.every(function (t) { return it._txt.indexOf(t) > -1; });
+        it.hidden = !ok; if (ok) shown++;
+      });
+      if (bar) bar.querySelectorAll('[data-wm-val]').forEach(function (b) {
         var on = b.getAttribute('data-wm-val') === active;
         b.classList.toggle('is--active', on);
         b.setAttribute('aria-pressed', on ? 'true' : 'false');
       });
+      if (countEl) countEl.textContent = items.length
+        ? (shown === items.length ? items.length + (items.length === 1 ? ' partij' : ' partijen') + ' beschikbaar' : shown + ' van ' + items.length + ' partijen')
+        : 'Actuele voorraad';
+      empty.hidden = !(items.length && shown === 0);
+      if (!empty.hidden) empty.textContent = 'Geen partijen gevonden' + (q ? ' voor "' + q + '"' : '') + '. Bel of app ons gerust: vaak hebben we meer dan hier staat.';
     }
-    bar.addEventListener('click', function (e) {
+    if (bar) bar.addEventListener('click', function (e) {
       var b = e.target.closest('[data-wm-val]'); if (!b) return;
       active = b.getAttribute('data-wm-val');
       apply();
     });
-    var p = new URLSearchParams(location.search).get('soort');
+    if (input) input.addEventListener('input', function () { q = input.value; apply(); });
+    var params = new URLSearchParams(location.search);
+    var p = params.get('soort');
     if (p && counts[p]) active = p;
+    if (params.get('q') && input) { q = params.get('q'); input.value = q; }
     apply();
+  }
+
+  // ---------- Zoeken (Cmd/Ctrl+K) ----------
+  var SEARCH_PAGES = [
+    ['Home', '/', 'start voorpagina'],
+    ['De Walmarkt: actuele partijen', '/walmarkt', 'voorraad aanbod partijen aanbieding marktplaats actueel b-keus'],
+    ['Fourage & kunstmest', '/fourage-kunstmest', 'ruwvoer voer hooi stro kuilgras mais kunstmest compost mest biologisch'],
+    ['Alle fourageproducten', '/fourage-producten', 'catalogus assortiment producten offerte'],
+    ['Beton', '/beton', 'prefab betonproducten betonplaten silowanden keerwanden'],
+    ['Transport', '/transport', 'vervoer vrachtwagen kraan kraanwagen bulk logistiek'],
+    ['Weegbrug', '/weegbrug', 'wegen weging weegbon'],
+    ['Over ons', '/over-ons', 'bedrijf familiebedrijf geschiedenis creil'],
+    ['Werken bij', '/werken-bij', 'vacatures baan solliciteren chauffeur planner'],
+    ['Contact', '/contact', 'bellen mail adres route openingstijden offerte']
+  ];
+  var BETON_KW = {
+    'betonplaten': 'stelcon kavelpad traanplaat rijplaten platen',
+    'silowanden': 'sleufsilo silo wanden',
+    'keerwanden': 'l-wand keerwand wanden',
+    'goten': 'duogoot duogoten afvoer',
+    'putten': 'betonput putten',
+    'betonblokken': 'blokken stapelblokken legoblokken',
+    'gebruikt-en-b-keus': 'tweedehands gebruikt b keus goedkoop'
+  };
+  var GROUPS = [['walmarkt', 'Walmarkt'], ['fourage', 'Fourage'], ['beton', 'Beton'], ['page', "Pagina's"], ['nieuws', 'Nieuws'], ['vacature', 'Vacatures']];
+  var searchIndex = null, indexLoading = null;
+  function loadIndex() {
+    if (searchIndex) return Promise.resolve(searchIndex);
+    if (indexLoading) return indexLoading;
+    var base = SEARCH_PAGES.map(function (p) { return { t: 'page', n: p[0], u: p[1], d: '', k: p[2] }; });
+    try {
+      var c = JSON.parse(sessionStorage.getItem('vdwIdx') || 'null');
+      if (c && Date.now() - c.at < 600000) { searchIndex = base.concat(c.items); prepIndex(); return Promise.resolve(searchIndex); }
+    } catch (e) {}
+    indexLoading = fetch('/zoekindex', { credentials: 'same-origin' }).then(function (r) { return r.text(); }).then(function (html) {
+      var d = new DOMParser().parseFromString(html, 'text/html');
+      var items = [];
+      d.querySelectorAll('[data-t][data-n]').forEach(function (el) {
+        var t = el.getAttribute('data-t'), n = el.getAttribute('data-n') || '', s = el.getAttribute('data-s') || '';
+        if (!n) return;
+        var u = t === 'fourage' ? '/fourage-producten/' + s
+          : t === 'beton' ? '/betonproducten/' + s
+          : t === 'walmarkt' ? '/walmarkt?q=' + encodeURIComponent(n.replace(/\s*\(voorbeeld\)\s*/i, '')) + '#partijen'
+          : t === 'nieuws' ? '/nieuwsberichten/' + s
+          : '/werken-bij';
+        items.push({ t: t, n: n, u: u, d: el.getAttribute('data-d') || '', k: (el.getAttribute('data-k') || '') + ' ' + (t === 'beton' ? (BETON_KW[s] || '') : '') });
+      });
+      try { sessionStorage.setItem('vdwIdx', JSON.stringify({ at: Date.now(), items: items })); } catch (e) {}
+      searchIndex = base.concat(items); prepIndex();
+      return searchIndex;
+    }).catch(function () { searchIndex = base; prepIndex(); return searchIndex; });
+    return indexLoading;
+  }
+  function prepIndex() {
+    searchIndex.forEach(function (it) { it._n = norm(it.n); it._all = norm(it.n + ' ' + it.d + ' ' + it.k + ' ' + it.t); });
+  }
+  function runSearch(q) {
+    var toks = norm(q).split(' ').filter(Boolean);
+    if (!toks.length) return [];
+    var res = [];
+    searchIndex.forEach(function (it) {
+      var score = 0;
+      for (var i = 0; i < toks.length; i++) {
+        var t = toks[i];
+        if (it._all.indexOf(t) < 0) return;
+        if (it._n.indexOf(t) === 0) score += 30;
+        else if ((' ' + it._n).indexOf(' ' + t) > -1) score += 20;
+        else if (it._n.indexOf(t) > -1) score += 10;
+        else score += 2;
+      }
+      if (it.t === 'walmarkt') score += 3;
+      res.push({ it: it, s: score });
+    });
+    res.sort(function (a, b) { return b.s - a.s || a.it.n.localeCompare(b.it.n); });
+    return res.slice(0, 24).map(function (r) { return r.it; });
+  }
+  var cmdk = null, cmdkSel = 0, cmdkList = [];
+  var isMac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+  function buildCmdk() {
+    if (cmdk) return cmdk;
+    cmdk = document.createElement('div');
+    cmdk.className = 'vdw-cmdk';
+    cmdk.hidden = true;
+    cmdk.setAttribute('role', 'dialog');
+    cmdk.setAttribute('aria-modal', 'true');
+    cmdk.setAttribute('aria-label', 'Zoeken');
+    cmdk.innerHTML = '<div class="vdw-cmdk__backdrop" data-cmdk-close></div>' +
+      '<div class="vdw-cmdk__panel">' +
+      '<div class="vdw-cmdk__head"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>' +
+      '<input class="vdw-cmdk__input" type="search" placeholder="Zoek producten, partijen of pagina\'s…" autocomplete="off" spellcheck="false" aria-label="Zoeken" aria-controls="vdw-cmdk-list">' +
+      '<button type="button" class="vdw-cmdk__esc" data-cmdk-close>Esc</button></div>' +
+      '<div class="vdw-cmdk__list" id="vdw-cmdk-list" role="listbox"></div>' +
+      '<div class="vdw-cmdk__foot"><span><kbd>↑</kbd><kbd>↓</kbd> kiezen</span><span><kbd>Enter</kbd> openen</span><span>Niet gevonden? <a href="/contact">Vraag het ons</a></span></div>' +
+      '</div>';
+    document.body.appendChild(cmdk);
+    var inp = cmdk.querySelector('.vdw-cmdk__input');
+    inp.addEventListener('input', function () { renderCmdk(inp.value); });
+    inp.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowDown') { e.preventDefault(); moveSel(1); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); moveSel(-1); }
+      else if (e.key === 'Enter') { e.preventDefault(); var it = cmdkList[cmdkSel]; if (it) go(it.u); }
+    });
+    cmdk.addEventListener('click', function (e) {
+      if (e.target.closest('[data-cmdk-close]')) { closeCmdk(); return; }
+      var q = e.target.closest('[data-cmdk-q]');
+      if (q) { inp.value = q.getAttribute('data-cmdk-q'); renderCmdk(inp.value); inp.focus(); }
+    });
+    cmdk.addEventListener('mousemove', function (e) {
+      var o = e.target.closest('[data-cmdk-i]'); if (!o) return;
+      var i = +o.getAttribute('data-cmdk-i'); if (i !== cmdkSel) { cmdkSel = i; markSel(); }
+    });
+    return cmdk;
+  }
+  function go(u) { closeCmdk(); location.href = u; }
+  function moveSel(d) {
+    if (!cmdkList.length) return;
+    cmdkSel = (cmdkSel + d + cmdkList.length) % cmdkList.length; markSel(true);
+  }
+  function markSel(scroll) {
+    cmdk.querySelectorAll('[data-cmdk-i]').forEach(function (o) {
+      var on = +o.getAttribute('data-cmdk-i') === cmdkSel;
+      o.classList.toggle('is--sel', on); o.setAttribute('aria-selected', on ? 'true' : 'false');
+      if (on && scroll) o.scrollIntoView({ block: 'nearest' });
+    });
+  }
+  function renderCmdk(q) {
+    var list = cmdk.querySelector('.vdw-cmdk__list');
+    if (!searchIndex) { list.innerHTML = '<div class="vdw-cmdk__msg">Laden…</div>'; loadIndex().then(function () { renderCmdk(cmdk.querySelector('.vdw-cmdk__input').value); }); return; }
+    if (!norm(q)) {
+      cmdkList = ['/walmarkt', '/fourage-producten', '/beton', '/contact'].map(function (u) { return searchIndex.filter(function (i) { return i.u === u; })[0]; }).filter(Boolean);
+      cmdkSel = 0;
+      list.innerHTML = '<div class="vdw-cmdk__group">Snel naar</div>' + cmdkList.map(row).join('') +
+        '<div class="vdw-cmdk__group">Populair</div><div class="vdw-cmdk__chips">' +
+        ['Kuilgras', 'Hooi', 'Stro', 'Snijmaïs', 'Betonplaten', 'Silowanden', 'Weegbrug'].map(function (c) { return '<button type="button" class="vdw-cmdk__chip" data-cmdk-q="' + esc(c) + '">' + esc(c) + '</button>'; }).join('') + '</div>';
+      markSel(); return;
+    }
+    var hits = runSearch(q);
+    cmdkList = []; cmdkSel = 0;
+    if (!hits.length) {
+      list.innerHTML = '<div class="vdw-cmdk__msg">Niets gevonden voor "' + esc(q) + '".<br>Bel <a href="tel:+31527274800">0527 274 800</a> of <a href="https://wa.me/31683775050?text=' + encodeURIComponent('Hoi, ik zoek: ' + q) + '" target="_blank" rel="noopener">app ons</a>: we denken graag mee.</div>';
+      return;
+    }
+    var html = '';
+    GROUPS.forEach(function (g) {
+      var gi = hits.filter(function (h) { return h.t === g[0]; });
+      if (!gi.length) return;
+      html += '<div class="vdw-cmdk__group">' + g[1] + '</div>';
+      gi.forEach(function (h) { cmdkList.push(h); html += row(h); });
+    });
+    list.innerHTML = html;
+    markSel();
+  }
+  function row(h) {
+    var i = cmdkList.indexOf(h);
+    var tag = { walmarkt: 'Partij', fourage: 'Fourage', beton: 'Beton', page: 'Pagina', nieuws: 'Nieuws', vacature: 'Vacature' }[h.t] || '';
+    return '<a class="vdw-cmdk__item" role="option" href="' + esc(h.u) + '" data-cmdk-i="' + i + '">' +
+      '<span class="vdw-cmdk__txt"><span class="vdw-cmdk__name">' + esc(h.n) + '</span>' +
+      (h.d ? '<span class="vdw-cmdk__desc">' + esc(h.d) + '</span>' : '') + '</span>' +
+      '<span class="vdw-cmdk__tag is--' + h.t + '">' + tag + '</span></a>';
+  }
+  var lastFocus = null;
+  function openCmdk(q) {
+    buildCmdk();
+    lastFocus = document.activeElement;
+    cmdk.hidden = false;
+    document.documentElement.classList.add('vdw-cmdk-open');
+    var inp = cmdk.querySelector('.vdw-cmdk__input');
+    inp.value = q || '';
+    renderCmdk(inp.value);
+    setTimeout(function () { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }, 10);
+  }
+  function closeCmdk() {
+    if (!cmdk || cmdk.hidden) return;
+    cmdk.hidden = true;
+    document.documentElement.classList.remove('vdw-cmdk-open');
+    if (lastFocus && lastFocus.blur && lastFocus.matches && lastFocus.matches('[data-vdw-search-input]')) lastFocus.blur();
+  }
+  function initSearch() {
+    document.querySelectorAll('[data-vdw-kbd]').forEach(function (k) { k.textContent = isMac ? '⌘ K' : 'Ctrl K'; });
+    if (initSearch.done) return;
+    initSearch.done = true;
+    document.addEventListener('keydown', function (e) {
+      if ((e.metaKey || e.ctrlKey) && (e.key === 'k' || e.key === 'K')) { e.preventDefault(); if (cmdk && !cmdk.hidden) closeCmdk(); else openCmdk(); return; }
+      if (e.key === 'Escape' && cmdk && !cmdk.hidden) { e.preventDefault(); closeCmdk(); return; }
+      if (e.key === '/' && !(cmdk && !cmdk.hidden)) {
+        var a = document.activeElement, tag = a && a.tagName;
+        if (tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'SELECT' && !(a && a.isContentEditable)) { e.preventDefault(); openCmdk(); }
+      }
+    });
+    document.addEventListener('click', function (e) {
+      var t = e.target.closest('[data-vdw-search-q],[data-vdw-search-open],[data-vdw-search-go],[data-vdw-search-form]');
+      if (!t) return;
+      if (t.hasAttribute('data-vdw-search-q')) { e.preventDefault(); openCmdk(t.getAttribute('data-vdw-search-q')); }
+      else if (t.hasAttribute('data-vdw-search-open')) { e.preventDefault(); openCmdk(); }
+      else {
+        var inp = t.closest('[data-vdw-search]') ? t.closest('[data-vdw-search]').querySelector('[data-vdw-search-input]') : null;
+        if (t.hasAttribute('data-vdw-search-go') || e.target === t) { e.preventDefault(); openCmdk(inp ? inp.value : ''); }
+      }
+    });
+    document.addEventListener('focusin', function (e) {
+      if (e.target.matches && e.target.matches('[data-vdw-search-input]')) openCmdk(e.target.value);
+    });
+    // index alvast op de achtergrond laden zodra de browser even niets doet
+    (window.requestIdleCallback || function (f) { setTimeout(f, 1500); })(function () { loadIndex(); });
   }
 
   function initAll() {
@@ -886,6 +1116,7 @@
     initSpecTables();
     initItemLinks();
     initWalmarkt();
+    initSearch();
     prefillContact();
   }
 

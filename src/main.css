@@ -148,7 +148,7 @@ h2.w-dyn-bind-empty { display: none; }
 [data-wm-soort][hidden] { display: none !important; }
 .wm__card .w-dyn-bind-empty { display: none !important; }
 .wm__spec:has(> .w-dyn-bind-empty) { display: none; }
-.wm__specs:not(:has(.wm__spec:not(:has(> .w-dyn-bind-empty)))) { display: none; }
+.wm__specs:not(:has(> .wm__spec > :not(.wm__spec-label):not(.w-dyn-bind-empty))) { display: none; }
 .wm__meta > div + div::before { content: "·"; margin-right: 1em; }
 .wm__actions .info-btn { flex: 1 1 auto; justify-content: center; }
 @media screen and (max-width: 479px) {

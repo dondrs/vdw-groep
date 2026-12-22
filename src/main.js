@@ -1134,7 +1134,8 @@
     hero._vdwHero = true;
     var rest = [].slice.call(hero.querySelectorAll('.eyebrow__wrap, .wm__count, h1 ~ p, .wm__hero-text, .search__wrap, .search__bar, .wm__filters, .btn-icon-link, .button-icon, .breadcrumbs'))
       .filter(function (el, i, arr) {
-        if (el.closest('.twostep-nav')) return false;
+        if (el.closest('.twostep-nav, .w-dyn-item')) return false;
+        if (el.getBoundingClientRect().top > window.innerHeight) return false;
         return !arr.some(function (o) { return o !== el && o.contains(el); });
       });
     var h1 = hero.querySelector('h1');

@@ -839,10 +839,53 @@
     });
   }
 
+  // Walmarkt: WhatsApp-link per partij + filter per soort
+  var WM_ORDER = ['Kuilgras', 'Hooi', 'Stro', 'Maïs', 'Strooisel', 'Bijproduct', 'Beton', 'Overig'];
+  function initWalmarkt() {
+    document.querySelectorAll('a[data-vdw-wa]').forEach(function (a) {
+      var n = (a.getAttribute('data-vdw-wa') || '').trim();
+      var msg = 'Hoi, ik heb interesse in de partij "' + n + '" op de Walmarkt. Is deze nog beschikbaar?';
+      a.setAttribute('href', 'https://wa.me/31683775050?text=' + encodeURIComponent(msg));
+    });
+    var bar = document.querySelector('[data-vdw-wm-filter]');
+    if (!bar || bar.getAttribute('data-ready')) return;
+    bar.setAttribute('data-ready', '1');
+    var items = [].slice.call(document.querySelectorAll('[data-wm-soort]'));
+    var counts = {};
+    items.forEach(function (it) { var s = (it.getAttribute('data-wm-soort') || '').trim(); if (s) counts[s] = (counts[s] || 0) + 1; });
+    var soorten = Object.keys(counts).sort(function (a, b) {
+      var ia = WM_ORDER.indexOf(a), ib = WM_ORDER.indexOf(b);
+      return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
+    });
+    if (items.length < 2 || soorten.length < 2) { bar.hidden = true; return; }
+    var active = '';
+    function chip(label, val, n) {
+      return '<button type="button" class="filter__chip" data-wm-val="' + esc(val) + '"><span>' + esc(label) + '</span><span class="filter__count">' + n + '</span></button>';
+    }
+    bar.innerHTML = chip('Alles', '', items.length) + soorten.map(function (s) { return chip(s, s, counts[s]); }).join('');
+    function apply() {
+      items.forEach(function (it) { it.hidden = !!active && (it.getAttribute('data-wm-soort') || '').trim() !== active; });
+      bar.querySelectorAll('[data-wm-val]').forEach(function (b) {
+        var on = b.getAttribute('data-wm-val') === active;
+        b.classList.toggle('is--active', on);
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+    }
+    bar.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-wm-val]'); if (!b) return;
+      active = b.getAttribute('data-wm-val');
+      apply();
+    });
+    var p = new URLSearchParams(location.search).get('soort');
+    if (p && counts[p]) active = p;
+    apply();
+  }
+
   function initAll() {
     document.querySelectorAll('[data-vdw-filter-root]').forEach(initProductFilter);
     initSpecTables();
     initItemLinks();
+    initWalmarkt();
     prefillContact();
   }
 

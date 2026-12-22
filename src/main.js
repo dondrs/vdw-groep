@@ -1249,27 +1249,52 @@
         name: 'fade',
         leave: function (d) {
           closeNav();
-          return gsap.to(d.current.container, { autoAlpha: 0, duration: 0.35, ease: 'power2.inOut' });
+          closeCmdk();
+          return gsap.to(d.current.container, { autoAlpha: 0, duration: 0.3, ease: 'power2.inOut' });
         },
         enter: function (d) {
+          var next = d.next.container;
           d.current.container.style.display = 'none';
+          gsap.set(next, { autoAlpha: 0 });
           window.scrollTo(0, 0);
           try { if (typeof lenis !== 'undefined') lenis.scrollTo(0, { immediate: true, force: true }); } catch (err) {}
-          gsap.set(d.next.container, { autoAlpha: 0 });
-          animateHero(d.next.container);
-          return gsap.to(d.next.container, { autoAlpha: 1, duration: 0.45, ease: 'power2.out' });
+          // Alles klaarzetten terwijl de nieuwe pagina nog onzichtbaar is: geen geflikker van foto's of sliders
+          setCurrentLinks();
+          runScripts(d.next.html, next);
+          reinitWebflow();
+          initAll();
+          return waitForImages(next, 1400).then(function () {
+            animateHero(next);
+            return gsap.to(next, { autoAlpha: 1, duration: 0.4, ease: 'power2.out' });
+          });
         }
       }]
     });
 
+    barba.hooks.before(function () { closeCmdk(); });
     barba.hooks.after(function (d) {
-      setCurrentLinks();
-      runScripts(d.next.html, d.next.container);
-      reinitWebflow();
-      setTimeout(initAll, 0);
-      if (window.ScrollTrigger) setTimeout(function () { ScrollTrigger.refresh(); }, 100);
       gsap.set(d.next.container, { clearProps: 'opacity,visibility' });
+      if (window.ScrollTrigger) setTimeout(function () { ScrollTrigger.refresh(); }, 50);
     });
+  }
+
+  // Wacht tot de foto's bovenin de nieuwe pagina geladen en gedecodeerd zijn (met een maximum)
+  function waitForImages(container, max) {
+    var limit = window.innerHeight * 1.5;
+    var imgs = [].slice.call(container.querySelectorAll('img')).filter(function (img) {
+      var r = img.getBoundingClientRect();
+      return r.top < limit && r.width > 0;
+    });
+    var jobs = imgs.map(function (img) {
+      img.loading = 'eager';
+      var ready = img.complete ? Promise.resolve() : new Promise(function (res) {
+        img.addEventListener('load', res, { once: true });
+        img.addEventListener('error', res, { once: true });
+      });
+      return ready.then(function () { return img.decode ? img.decode().catch(function () {}) : null; });
+    });
+    var timeout = new Promise(function (res) { setTimeout(res, max || 1200); });
+    return Promise.race([Promise.all(jobs), timeout]);
   }
 
   function boot() { animateHero(); initBarba(); }

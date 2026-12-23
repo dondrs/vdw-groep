@@ -98,9 +98,9 @@ mark.vdw-hl {
 .topnav__item:hover > .topnav__link { background-color: var(--_colors---brand-primary--brand-70, rgba(255, 255, 255, 0.08)); }
 /* Formulieren: native checkbox in huisstijl */
 .checkbox { accent-color: var(--_colors---brand-primary--brand-65, #283a18); }
-/* Mobiel: lange woorden in titels afbreken in plaats van buiten beeld laten lopen */
+/* Mobiel: titels niet afbreken met koppeltekens; alleen extreem lange woorden mogen breken */
 @media screen and (max-width: 479px) {
-  h1, h2, h3, [class*="style--h"] { overflow-wrap: break-word; -webkit-hyphens: auto; hyphens: auto; }
+  h1, h2, h3, [class*="style--h"] { overflow-wrap: break-word; -webkit-hyphens: manual; hyphens: manual; text-wrap: balance; }
 }
 
 /* Betonproducten: uitvoeringentabel (opmaak staat in Webflow; dit is wat Webflow niet kan) */
@@ -194,3 +194,9 @@ html.vdw-cmdk-open { overflow: hidden; }
 
 /* Paginatransitie: dropdown dicht na klik op een menulink */
 .vdw-nav-lock .topnav__panel { opacity: 0 !important; visibility: hidden !important; pointer-events: none !important; }
+
+/* Mobiel: WhatsApp-knop compact (alleen icoon), label blijft voor schermlezers */
+@media screen and (max-width: 767px) {
+  .whatsapp--button .btn-icon-content__mask { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .whatsapp--button .btn-icon-content { padding: 0.9em; }
+}

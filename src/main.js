@@ -871,6 +871,12 @@
       if (items.length < 2 || soorten.length < 2) bar.hidden = true;
       else bar.innerHTML = chip('Alles', '', items.length) + soorten.map(function (s) { return chip(s, s, counts[s]); }).join('');
     }
+    // Geen partijen: zoeken en filteren hebben dan geen zin; de lege-staat-melding staat in Webflow
+    if (!items.length) {
+      var sb = input && input.closest('[role="search"], .search__bar');
+      if (sb) sb.style.display = 'none';
+      if (bar) bar.style.display = 'none';
+    }
     var empty = document.createElement('p');
     empty.className = 'wm__nohits';
     empty.hidden = true;
@@ -890,7 +896,7 @@
       });
       if (countEl) countEl.textContent = items.length
         ? (shown === items.length ? items.length + (items.length === 1 ? ' partij' : ' partijen') + ' beschikbaar' : shown + ' van ' + items.length + ' partijen')
-        : 'Actuele voorraad';
+        : 'Even geen partijen';
       empty.hidden = !(items.length && shown === 0);
       if (!empty.hidden) empty.textContent = 'Geen partijen gevonden' + (q ? ' voor "' + q + '"' : '') + '. Bel of app ons gerust: vaak hebben we meer dan hier staat.';
     }

@@ -170,7 +170,8 @@
       var added = q.filter(function (x) { return qmPrev.indexOf(x) < 0; });
       qmPrev = q.slice();
       render(); updateActionBar(); bumpBadges();
-      if (added.length && !qm.classList.contains('is--open')) showToast(added[added.length - 1], q.length);
+      // even wachten tot de offertebalk van de pagina zelf is bijgewerkt
+      if (added.length && !qm.classList.contains('is--open')) setTimeout(function () { showToast(added[added.length - 1], q.length); }, 0);
       if (!q.length) hideToast();
     });
     if (form) form.addEventListener('submit', function () {
@@ -275,8 +276,8 @@
     clearTimeout(qmToastTimer);
     // staat de offertebalk van de pagina in beeld, dan komt de melding er net boven
     var bar = document.querySelector('[data-vdw-quotebar].is--visible');
-    var br = bar ? bar.getBoundingClientRect() : null;
-    qmToast.style.bottom = br && br.height && br.top < innerHeight ? (innerHeight - br.top + 12) + 'px' : '';
+    var barBottom = bar ? parseFloat(getComputedStyle(bar).bottom) : NaN;
+    qmToast.style.bottom = bar && bar.offsetHeight && getComputedStyle(bar).position === 'fixed' && !isNaN(barBottom) ? (barBottom + bar.offsetHeight + 12) + 'px' : '';
     var wasOpen = qmToast.style.display === 'flex';
     qmToast.style.display = 'flex';
     if (window.gsap) {

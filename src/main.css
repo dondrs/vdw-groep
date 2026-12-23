@@ -211,3 +211,6 @@ html.vdw-cmdk-open { overflow: hidden; }
   .action-bar__link[data-vdw-icon="whatsapp"] { --vdw-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3.5 20.5l1.3-4.3A8.5 8.5 0 1 1 8 19.3z' fill='none' stroke='black' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E"); }
   .action-bar__link[data-vdw-icon="quote"] { --vdw-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 3h7l5 5v13H7z M14 3v5h5 M10 13h6 M10 17h6' fill='none' stroke='black' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E"); }
 }
+
+/* Offerte-teller op de menuknop (desktop): aantal producten in de offertelijst */
+.vdw-quote-badge { display: inline-flex; align-items: center; justify-content: center; min-width: 1.6em; height: 1.6em; padding: 0 .45em; margin-left: .55em; border-radius: 100vw; background: #141d0c; color: #a3cb7c; font-size: .75em; font-weight: 600; line-height: 1; }

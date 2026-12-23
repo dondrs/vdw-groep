@@ -81,6 +81,120 @@
 
   function attr(el, name) { return el.getAttribute(name) || ''; }
 
+  // ---- Offertelijst: gedeelde opslag + popup (op elke pagina, staat in Navbar__global)
+  function readQuote() { try { return JSON.parse(localStorage.getItem('vdw-quote') || '[]') || []; } catch (err) { return []; } }
+  function writeQuote(list) { try { localStorage.setItem('vdw-quote', JSON.stringify(list)); } catch (err) { /* */ } quoteChanged(null); }
+  function quoteChanged(src) { document.dispatchEvent(new CustomEvent('vdw:quote', { detail: src })); }
+  var qm = null, qmLastFocus = null;
+  function initQuoteModal() {
+    if (initQuoteModal.done) return;
+    var m = document.querySelector('[data-vdw-quote-modal]');
+    if (!m) return;
+    initQuoteModal.done = true;
+    qm = m;
+    document.body.appendChild(m);
+    var list = m.querySelector('[data-vdw-quote-list]');
+    var tpl = m.querySelector('[data-vdw-quote-tpl]');
+    var empty = m.querySelector('[data-vdw-quote-empty]');
+    var field = m.querySelector('[data-vdw-quote-field]');
+    var pill = m.querySelector('[data-vdw-quote-pill]');
+    var form = m.querySelector('form');
+    if (tpl) { tpl.parentNode.removeChild(tpl); tpl.removeAttribute('data-vdw-quote-tpl'); }
+    function render() {
+      var q = readQuote();
+      if (list && tpl) {
+        list.innerHTML = '';
+        q.forEach(function (n) {
+          var r = tpl.cloneNode(true);
+          var nm = r.querySelector('[data-vdw-quote-name]');
+          if (nm) (nm.firstElementChild || nm).textContent = n;
+          var rm = r.querySelector('[data-vdw-quote-remove]');
+          if (rm) { rm.setAttribute('data-name', n); rm.setAttribute('aria-label', n + ' verwijderen'); rm.setAttribute('role', 'button'); }
+          list.appendChild(r);
+        });
+        list.style.display = q.length ? '' : 'none';
+      }
+      if (empty) empty.style.display = q.length ? 'none' : '';
+      if (pill) (pill.firstElementChild || pill).textContent = q.length ? 'Offertelijst \u00b7 ' + q.length + (q.length === 1 ? ' product' : ' producten') : 'Offertelijst';
+      if (field) field.value = q.length ? q.join('\n') : '';
+    }
+    m.addEventListener('click', function (e) {
+      var c = e.target.closest('[data-vdw-quote-close]');
+      if (c) { e.preventDefault(); closeQuote(); return; }
+      var r = e.target.closest('[data-vdw-quote-remove]');
+      if (r) {
+        e.preventDefault();
+        var n = r.getAttribute('data-name');
+        var row = r.closest('.quote__item');
+        var q = readQuote().filter(function (x) { return x !== n; });
+        track('offerte_verwijderd', { product: n });
+        if (row && window.gsap) gsap.to(row, { opacity: 0, height: 0, paddingTop: 0, paddingBottom: 0, duration: 0.22, ease: 'power2.in', onComplete: function () { writeQuote(q); } });
+        else writeQuote(q);
+      }
+    });
+    document.addEventListener('vdw:quote', function () { render(); updateActionBar(); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && qm.classList.contains('is--open')) closeQuote(); });
+    if (form) form.addEventListener('submit', function () {
+      var q = readQuote();
+      if (field) field.value = q.length ? q.join('\n') : '';
+      track('offerte_lijst_versturen', { aantal: q.length, plek: 'popup' });
+      var done = m.querySelector('.w-form-done'), t = 0;
+      var iv = setInterval(function () {
+        t++;
+        if (done && getComputedStyle(done).display !== 'none') { clearInterval(iv); writeQuote([]); }
+        if (t > 60) clearInterval(iv);
+      }, 250);
+    });
+    // openen: verzendknop van de offertebalk, menuknop en actiebalk (als er iets op de lijst staat), of [data-vdw-quote-open]
+    window.addEventListener('click', function (e) {
+      var a = e.target.closest && e.target.closest('a, button');
+      if (!a || qm.contains(a)) return;
+      var hasItems = readQuote().length > 0;
+      var open = a.hasAttribute('data-vdw-quote-open') || a.hasAttribute('data-vdw-quote-link') ||
+        (hasItems && (a.hasAttribute('data-vdw-actionbar-quote') || !!a.closest('.twostep-btn__wrap')));
+      if (!open) return;
+      e.preventDefault(); e.stopPropagation();
+      openQuote(trackPlace(a));
+    }, true);
+    render();
+  }
+  function openQuote(place) {
+    if (!qm) return;
+    if (typeof closeCmdk === 'function') closeCmdk();
+    var st = document.querySelector('[data-nav-status="active"]');
+    if (st) st.setAttribute('data-nav-status', 'not-active');
+    qmLastFocus = document.activeElement;
+    qm.style.display = 'flex';
+    qm.classList.add('is--open');
+    document.documentElement.classList.add('vdw-quote-open');
+    if (window.lenis && lenis.stop) lenis.stop();
+    var panel = qm.querySelector('[data-vdw-quote-panel]');
+    if (window.gsap) {
+      gsap.fromTo(qm.querySelector('.quote__backdrop'), { opacity: 0 }, { opacity: 1, duration: 0.25 });
+      if (panel) gsap.fromTo(panel, { opacity: 0, y: 24, scale: 0.98 }, { opacity: 1, y: 0, scale: 1, duration: 0.35, ease: 'power3.out' });
+    }
+    if (panel) panel.scrollTop = 0;
+    var first = qm.querySelector('input:not([type=hidden]):not([type=checkbox])');
+    setTimeout(function () { var c = qm.querySelector('[data-vdw-quote-close].quote__close') || first; if (c) c.focus({ preventScroll: true }); }, 60);
+    track('offerte_lijst_open', { plek: place || '', aantal: readQuote().length });
+  }
+  function closeQuote() {
+    if (!qm || !qm.classList.contains('is--open')) return;
+    qm.classList.remove('is--open');
+    var done = function () {
+      qm.style.display = 'none';
+      document.documentElement.classList.remove('vdw-quote-open');
+      if (window.lenis && lenis.start) lenis.start();
+      if (qmLastFocus && qmLastFocus.focus) qmLastFocus.focus({ preventScroll: true });
+    };
+    var panel = qm.querySelector('[data-vdw-quote-panel]');
+    if (window.gsap && panel) {
+      gsap.to(qm.querySelector('.quote__backdrop'), { opacity: 0, duration: 0.2 });
+      gsap.to(panel, { opacity: 0, y: 16, duration: 0.2, ease: 'power2.in', onComplete: done });
+    } else done();
+  }
+  window.vdwOpenQuote = function () { openQuote('script'); };
+
   function initProductFilter(root) {
     if (!root || root._vdwFilter) return;
     var list = root.querySelector('[data-vdw-list]');
@@ -153,7 +267,12 @@
 
     function saveQuote() {
       try { localStorage.setItem('vdw-quote', JSON.stringify(quote)); } catch (err) { /* negeren */ }
+      quoteChanged(root);
     }
+    document.addEventListener('vdw:quote', function (e) {
+      if (e.detail === root || !document.contains(root)) return;
+      quote = readQuote(); renderQuote();
+    });
 
     function renderQuote() {
       items.forEach(function (rec) {
@@ -537,7 +656,11 @@
     try { quote = JSON.parse(localStorage.getItem('vdw-quote') || '[]') || []; } catch (err) { quote = []; }
     var allRecs = [];
 
-    function saveQuote() { try { localStorage.setItem('vdw-quote', JSON.stringify(quote)); } catch (err) { /* */ } }
+    function saveQuote() { try { localStorage.setItem('vdw-quote', JSON.stringify(quote)); } catch (err) { /* */ } quoteChanged(lists[0]); }
+    document.addEventListener('vdw:quote', function (e) {
+      if (e.detail === lists[0] || !document.contains(lists[0])) return;
+      quote = readQuote(); renderQuote();
+    });
     function renderQuote() {
       allRecs.forEach(function (r) {
         var b = r.row.querySelector('[data-vdw-pick]');
@@ -1242,7 +1365,7 @@
       if (/^tel:/i.test(href)) track('contact_bellen', { plek: place });
       else if (/wa\.me|whatsapp/i.test(href)) track('contact_whatsapp', { plek: place, partij: a.getAttribute('data-vdw-wa') || '' });
       else if (/^mailto:/i.test(href)) track('contact_mail', { plek: place });
-      else if (/^\/contact\?producten=/.test(href)) track('offerte_lijst_versturen', { aantal: (decodeURIComponent(href.split('=')[1] || '').split('|').filter(Boolean)).length });
+      else if (/^\/contact\?producten=/.test(href) && !qm) track('offerte_lijst_versturen', { aantal: (decodeURIComponent(href.split('=')[1] || '').split('|').filter(Boolean)).length });
       else if (a.hasAttribute('data-vdw-pick')) {
         var row = a.closest('[data-vdw-item]');
         track('offerte_product', { product: row ? (row.getAttribute('data-vdw-name') || '') : '' });
@@ -1301,6 +1424,7 @@
     initTracking();
     updateActionBar();
     initNavCount();
+    initQuoteModal();
     document.querySelectorAll('[data-vdw-filter-root]').forEach(initProductFilter);
     initSpecTables();
     initItemLinks();
@@ -1459,7 +1583,7 @@
       }]
     });
 
-    barba.hooks.before(function () { closeCmdk(); });
+    barba.hooks.before(function () { closeCmdk(); closeQuote(); });
     barba.hooks.after(function (d) {
       gsap.set(d.next.container, { clearProps: 'opacity,visibility' });
       if (window.ScrollTrigger) setTimeout(function () { ScrollTrigger.refresh(); }, 50);

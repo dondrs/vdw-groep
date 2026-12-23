@@ -270,7 +270,7 @@
   }
   // melding na "+ Offerte": schuift in, verdwijnt na 4 s (pauzeert bij hover/focus)
   function showToast(name, count) {
-    if (!qmToast) return;
+    if (!qmToast || (qm && qm.classList.contains('is--open'))) return;
     var txt = qmToast.querySelector('[data-vdw-toast-text]');
     if (txt) (txt.firstElementChild || txt).textContent = '\u201c' + name + '\u201d toegevoegd' + (count > 1 ? ' \u00b7 ' + count + ' op je lijst' : '');
     clearTimeout(qmToastTimer);
@@ -306,6 +306,51 @@
     document.querySelectorAll('.vdw-quote-badge').forEach(function (b) { gsap.fromTo(b, { scale: 1.35 }, { scale: 1, duration: 0.45, ease: 'back.out(3)' }); });
   }
   window.vdwOpenQuote = function () { openQuote('script'); };
+
+  // ---- Productpagina (fourage): "+ Op offertelijst" en "Offerte aanvragen" (zet het product op de lijst en opent de popup)
+  function initPdpQuote() {
+    var adds = document.querySelectorAll('[data-vdw-pdp-add]');
+    var opens = document.querySelectorAll('[data-vdw-pdp-open]');
+    initPdpQuote.name = '';
+    if (!adds.length && !opens.length) return;
+    var h1 = document.querySelector('[data-barba="container"] h1') || document.querySelector('h1');
+    var name = h1 ? h1.textContent.replace(/\s+/g, ' ').trim() : '';
+    if (!name) return;
+    initPdpQuote.name = name;
+    function sync() {
+      var on = readQuote().indexOf(name) > -1;
+      adds.forEach(function (b) {
+        b.classList.toggle('is--active', on);
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        (b.firstElementChild || b).textContent = on ? '\u2713 Op je offertelijst' : '+ Op offertelijst';
+      });
+    }
+    initPdpQuote.sync = sync;
+    adds.forEach(function (b) {
+      if (b.hasAttribute('data-ready')) return;
+      b.setAttribute('data-ready', '');
+      b.setAttribute('role', 'button');
+      b.addEventListener('click', function (e) {
+        e.preventDefault();
+        var q = readQuote(), i = q.indexOf(name);
+        if (i > -1) q.splice(i, 1);
+        else { q.push(name); track('offerte_product', { product: name, plek: 'productpagina' }); }
+        writeQuote(q);
+      });
+    });
+    sync();
+    if (initPdpQuote.bound) return;
+    initPdpQuote.bound = true;
+    document.addEventListener('vdw:quote', function () { if (initPdpQuote.name && initPdpQuote.sync) initPdpQuote.sync(); });
+    window.addEventListener('click', function (e) {
+      var a = e.target.closest && e.target.closest('a');
+      if (!a || a.hasAttribute('data-vdw-pdp-add') || !a.closest('[data-vdw-pdp-open]') || !initPdpQuote.name || !qm) return;
+      e.preventDefault(); e.stopPropagation();
+      var q = readQuote();
+      if (q.indexOf(initPdpQuote.name) < 0) { q.push(initPdpQuote.name); writeQuote(q); }
+      openQuote('productpagina');
+    }, true);
+  }
 
   function initProductFilter(root) {
     if (!root || root._vdwFilter) return;
@@ -1537,6 +1582,7 @@
     updateActionBar();
     initNavCount();
     initQuoteModal();
+    initPdpQuote();
     document.querySelectorAll('[data-vdw-filter-root]').forEach(initProductFilter);
     initSpecTables();
     initItemLinks();

@@ -841,7 +841,79 @@
 
   // Walmarkt: WhatsApp-link per partij, filter per soort, zoeken en teller
   var WM_ORDER = ['Kuilgras', 'Hooi', 'Stro', 'Maïs', 'Strooisel', 'Bijproduct', 'Beton', 'Overig'];
+  // ---- Walmarkt: 'Nieuw binnen' (eerste 14 dagen), 'Analyse beschikbaar' en 'Binnen sinds' automatisch
+  var NL_MAAND = ['jan', 'feb', 'mrt', 'apr', 'mei', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dec'];
+  var NL_MAAND_LANG = ['januari', 'februari', 'maart', 'april', 'mei', 'juni', 'juli', 'augustus', 'september', 'oktober', 'november', 'december'];
+  var EN_MAAND = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+  function parseWmDate(v) {
+    v = (v || '').trim();
+    if (!v) return null;
+    var t = Date.parse(v);
+    if (!isNaN(t)) return new Date(t);
+    var m = v.toLowerCase().match(/(\d{1,2})[\s.\-/]+([a-z\u00e0-\u00ff]+|\d{1,2})[\s.\-/,]+(\d{4})/);
+    if (!m) return null;
+    var mo = /^\d+$/.test(m[2]) ? parseInt(m[2], 10) - 1 : -1;
+    if (mo < 0) { var k = m[2].slice(0, 3); mo = NL_MAAND.indexOf(k); if (mo < 0) mo = EN_MAAND.indexOf(k); if (mo < 0 && k === 'maa') mo = 2; }
+    if (mo < 0) return null;
+    return new Date(parseInt(m[3], 10), mo, parseInt(m[1], 10));
+  }
+  function showAuto(el) {
+    if (!el) return;
+    var sib = el.parentNode && [].slice.call(el.parentNode.children).find(function (c) { return c !== el && !c.matches('.is--auto'); });
+    el.style.display = sib ? (getComputedStyle(sib).display === 'none' ? 'inline-flex' : getComputedStyle(sib).display) : 'inline-flex';
+  }
+  function enhanceWalmarktRows() {
+    var cards = [].slice.call(document.querySelectorAll('.wm__card'));
+    if (!cards.length) return;
+    var now = Date.now(), DAY = 864e5;
+    cards.forEach(function (card) {
+      if (card.getAttribute('data-vdw-enh')) return;
+      card.setAttribute('data-vdw-enh', '1');
+      var d = parseWmDate(card.getAttribute('data-wm-date'));
+      card._wmTime = d ? d.getTime() : 0;
+      var since = card.querySelector('[data-vdw-wm-since]');
+      if (since) {
+        if (d) { since.textContent = 'Binnen sinds ' + d.getDate() + ' ' + NL_MAAND_LANG[d.getMonth()]; since.style.display = 'block'; }
+        else since.parentNode.removeChild(since);
+      }
+      var tags = card.querySelector('.product__tags');
+      var manual = tags ? [].slice.call(tags.querySelectorAll('.product__tag.is--bio:not(.is--auto)')).some(function (t) { return !t.querySelector('.w-dyn-bind-empty') && t.textContent.trim(); }) : false;
+      if (d && !manual && now - d.getTime() < 14 * DAY && now - d.getTime() > -DAY) showAuto(card.querySelector('[data-vdw-wm-new]'));
+      var hasSpec = [].slice.call(card.querySelectorAll('.wm__spec')).some(function (sp) {
+        return [].slice.call(sp.children).some(function (c) { return !c.matches('.wm__spec-label') && !c.classList.contains('w-dyn-bind-empty') && c.textContent.trim(); });
+      });
+      if (hasSpec) showAuto(card.querySelector('[data-vdw-wm-analyse]'));
+    });
+    // nieuwste partij bovenaan (partijen zonder datum blijven in hun volgorde onderaan)
+    var grid = document.querySelector('.wm__grid');
+    if (grid && !grid.getAttribute('data-vdw-sorted')) {
+      grid.setAttribute('data-vdw-sorted', '1');
+      var rows = [].slice.call(grid.children);
+      rows.forEach(function (r, i) { var c = r.querySelector('.wm__card') || r; r._t = c._wmTime || 0; r._i = i; });
+      rows.sort(function (a, b) { return (b._t - a._t) || (a._i - b._i); });
+      rows.forEach(function (r) { grid.appendChild(r); });
+    }
+  }
+
+  // ---- Menu: live aantal Walmarkt-partijen (uit de zoekindex, dus altijd actueel)
+  function initNavCount() {
+    var els = document.querySelectorAll('[data-vdw-wm-navcount]');
+    if (!els.length) return;
+    function apply(n) {
+      els.forEach(function (el) {
+        var mode = el.getAttribute('data-vdw-wm-navcount');
+        if (mode === 'long') { el.textContent = n ? n + (n === 1 ? ' partij beschikbaar' : ' partijen beschikbaar') : 'Even geen partijen'; return; }
+        if (n) { el.textContent = n; el.style.display = 'inline-flex'; el.setAttribute('title', n + (n === 1 ? ' partij' : ' partijen') + ' beschikbaar'); }
+        else el.style.display = 'none';
+      });
+    }
+    var onWm = document.querySelector('.wm__grid');
+    if (onWm) { apply(document.querySelectorAll('.wm__card').length); return; }
+    loadIndex().then(function (idx) { apply(idx.filter(function (it) { return it.t === 'walmarkt'; }).length); });
+  }
+
   function initWalmarkt() {
+    enhanceWalmarktRows();
     document.querySelectorAll('a[data-vdw-wa]').forEach(function (a) {
       var n = (a.getAttribute('data-vdw-wa') || '').trim();
       var msg = 'Hoi, ik heb interesse in de partij "' + n + '" op de Walmarkt. Is deze nog beschikbaar?';
@@ -1166,6 +1238,7 @@
       if (!a) return;
       var href = a.getAttribute('href') || '';
       var place = trackPlace(a);
+      if (a.closest('[data-vdw-quotebar]') || a.hasAttribute('data-vdw-quote-clear')) setTimeout(updateActionBar, 50);
       if (/^tel:/i.test(href)) track('contact_bellen', { plek: place });
       else if (/wa\.me|whatsapp/i.test(href)) track('contact_whatsapp', { plek: place, partij: a.getAttribute('data-vdw-wa') || '' });
       else if (/^mailto:/i.test(href)) track('contact_mail', { plek: place });
@@ -1189,11 +1262,30 @@
 
   // ---- Mobiele actiebalk: offerte-knop neemt de offertelijst mee
   function updateActionBar() {
-    var link = document.querySelector('[data-vdw-actionbar-quote]');
-    if (!link) return;
+    var link = document.querySelector('[data-vdw-actionbar-quote]') || document.createElement('a');
     var list = [];
     try { list = JSON.parse(localStorage.getItem('vdw-quote') || '[]') || []; } catch (err) { list = []; }
     var label = link.querySelector('div') || link;
+    var navBtn = document.querySelector('.twostep-btn__wrap a[href^="/contact"]');
+    if (navBtn) {
+      var badge = navBtn.querySelector('.vdw-quote-badge');
+      if (list.length) {
+        if (!badge) {
+          badge = document.createElement('span');
+          badge.className = 'vdw-quote-badge';
+          var ic = navBtn.querySelector('.btn-icon-icon');
+          var host = navBtn.querySelector('.btn-icon-content') || navBtn;
+          if (ic && ic.parentNode === host) host.insertBefore(badge, ic); else host.appendChild(badge);
+        }
+        badge.textContent = list.length;
+        navBtn.setAttribute('href', '/contact?producten=' + encodeURIComponent(list.join('|')));
+        navBtn.setAttribute('aria-label', 'Contact opnemen, ' + list.length + (list.length === 1 ? ' product' : ' producten') + ' in je offertelijst');
+      } else {
+        if (badge) badge.parentNode.removeChild(badge);
+        navBtn.setAttribute('href', '/contact');
+        navBtn.removeAttribute('aria-label');
+      }
+    }
     if (list.length) {
       link.setAttribute('href', '/contact?producten=' + encodeURIComponent(list.join('|')));
       label.textContent = 'Offerte (' + list.length + ')';
@@ -1208,6 +1300,7 @@
     labelIconButtons();
     initTracking();
     updateActionBar();
+    initNavCount();
     document.querySelectorAll('[data-vdw-filter-root]').forEach(initProductFilter);
     initSpecTables();
     initItemLinks();

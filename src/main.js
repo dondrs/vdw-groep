@@ -1129,9 +1129,79 @@
     document.querySelectorAll('a[href="#"]').forEach(function (b) { if (b.closest('.swiper-prev, .swiper-next')) { b.setAttribute('role', 'button'); b.addEventListener('click', function (e) { e.preventDefault(); }); } });
   }
 
+  // ---- Conversiemeting: events naar dataLayer (GTM/GA4), gtag of Plausible, zodra die op de site staan
+  function track(name, params) {
+    params = params || {};
+    params.page_path = location.pathname;
+    try {
+      window.dataLayer = window.dataLayer || [];
+      window.dataLayer.push(Object.assign({ event: 'vdw_' + name }, params));
+      if (typeof window.gtag === 'function') window.gtag('event', 'vdw_' + name, params);
+      if (typeof window.plausible === 'function') window.plausible(name, { props: params });
+    } catch (err) { /* meten mag nooit de site breken */ }
+  }
+  window.vdwTrack = track;
+
+  function trackPlace(el) {
+    if (el.closest('[data-vdw-actionbar]')) return 'actiebalk';
+    if (el.closest('.twostep-nav')) return 'menu';
+    if (el.closest('.section-footer, footer')) return 'footer';
+    if (el.closest('.vdw-cmdk')) return 'zoeken';
+    if (el.closest('.whatsapp--button')) return 'zwevende-knop';
+    var s = el.closest('section');
+    return s ? (s.className.toString().split(' ')[0] || 'sectie') : 'pagina';
+  }
+
+  function initTracking() {
+    if (initTracking.done) return;
+    initTracking.done = true;
+    document.addEventListener('click', function (e) {
+      var a = e.target.closest && e.target.closest('a[href], button');
+      if (!a) return;
+      var href = a.getAttribute('href') || '';
+      var place = trackPlace(a);
+      if (/^tel:/i.test(href)) track('contact_bellen', { plek: place });
+      else if (/wa\.me|whatsapp/i.test(href)) track('contact_whatsapp', { plek: place, partij: a.getAttribute('data-vdw-wa') || '' });
+      else if (/^mailto:/i.test(href)) track('contact_mail', { plek: place });
+      else if (/^\/contact\?producten=/.test(href)) track('offerte_lijst_versturen', { aantal: (decodeURIComponent(href.split('=')[1] || '').split('|').filter(Boolean)).length });
+      else if (a.hasAttribute('data-vdw-pick')) {
+        var row = a.closest('[data-vdw-item]');
+        track('offerte_product', { product: row ? (row.getAttribute('data-vdw-name') || '') : '' });
+        setTimeout(updateActionBar, 50);
+      }
+      else if (a.closest('.vdw-cmdk') && href) track('zoeken_resultaat', { resultaat: a.textContent.trim().slice(0, 80) });
+      else if (/^\/contact/.test(href)) track('cta_contact', { plek: place, tekst: a.textContent.trim().slice(0, 40) });
+    }, true);
+    document.addEventListener('submit', function (e) {
+      var f = e.target;
+      track('formulier_verstuurd', { formulier: f.getAttribute('data-name') || f.getAttribute('name') || f.id || 'formulier' });
+    }, true);
+    document.addEventListener('keydown', function (e) {
+      if ((e.metaKey || e.ctrlKey) && (e.key === 'k' || e.key === 'K')) track('zoeken_open', { via: 'sneltoets' });
+    }, true);
+  }
+
+  // ---- Mobiele actiebalk: offerte-knop neemt de offertelijst mee
+  function updateActionBar() {
+    var link = document.querySelector('[data-vdw-actionbar-quote]');
+    if (!link) return;
+    var list = [];
+    try { list = JSON.parse(localStorage.getItem('vdw-quote') || '[]') || []; } catch (err) { list = []; }
+    var label = link.querySelector('div') || link;
+    if (list.length) {
+      link.setAttribute('href', '/contact?producten=' + encodeURIComponent(list.join('|')));
+      label.textContent = 'Offerte (' + list.length + ')';
+    } else {
+      link.setAttribute('href', '/contact');
+      label.textContent = 'Offerte aanvragen';
+    }
+  }
+
   function initAll() {
     keepBrandTogether();
     labelIconButtons();
+    initTracking();
+    updateActionBar();
     document.querySelectorAll('[data-vdw-filter-root]').forEach(initProductFilter);
     initSpecTables();
     initItemLinks();

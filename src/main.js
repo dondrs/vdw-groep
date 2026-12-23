@@ -330,13 +330,6 @@
       if (b.hasAttribute('data-ready')) return;
       b.setAttribute('data-ready', '');
       b.setAttribute('role', 'button');
-      b.addEventListener('click', function (e) {
-        e.preventDefault();
-        var q = readQuote(), i = q.indexOf(name);
-        if (i > -1) q.splice(i, 1);
-        else { q.push(name); track('offerte_product', { product: name, plek: 'productpagina' }); }
-        writeQuote(q);
-      });
     });
     sync();
     if (initPdpQuote.bound) return;
@@ -344,7 +337,17 @@
     document.addEventListener('vdw:quote', function () { if (initPdpQuote.product && initPdpQuote.sync) initPdpQuote.sync(); });
     window.addEventListener('click', function (e) {
       var a = e.target.closest && e.target.closest('a');
-      if (!a || a.hasAttribute('data-vdw-pdp-add') || !a.closest('[data-vdw-pdp-open]') || !initPdpQuote.product || !qm) return;
+      if (!a || !initPdpQuote.product) return;
+      // toggle: in de capture-fase afhandelen, anders pakt Barba de link als paginawissel op
+      if (a.hasAttribute('data-vdw-pdp-add')) {
+        e.preventDefault(); e.stopPropagation();
+        var nm = initPdpQuote.product, ql = readQuote(), qi = ql.indexOf(nm);
+        if (qi > -1) ql.splice(qi, 1);
+        else { ql.push(nm); track('offerte_product', { product: nm, plek: 'productpagina' }); }
+        writeQuote(ql);
+        return;
+      }
+      if (!a.closest('[data-vdw-pdp-open]') || !qm) return;
       e.preventDefault(); e.stopPropagation();
       var q = readQuote();
       if (q.indexOf(initPdpQuote.product) < 0) { q.push(initPdpQuote.product); writeQuote(q); }

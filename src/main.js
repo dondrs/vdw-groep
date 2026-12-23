@@ -1122,8 +1122,16 @@
     });
   }
 
+  // Toegankelijkheid: icoon-knoppen zonder tekst een naam geven
+  function labelIconButtons() {
+    document.querySelectorAll('.swiper-prev a, .swiper-prev button').forEach(function (b) { if (!b.getAttribute('aria-label')) b.setAttribute('aria-label', 'Vorige'); });
+    document.querySelectorAll('.swiper-next a, .swiper-next button').forEach(function (b) { if (!b.getAttribute('aria-label')) b.setAttribute('aria-label', 'Volgende'); });
+    document.querySelectorAll('a[href="#"]').forEach(function (b) { if (b.closest('.swiper-prev, .swiper-next')) { b.setAttribute('role', 'button'); b.addEventListener('click', function (e) { e.preventDefault(); }); } });
+  }
+
   function initAll() {
     keepBrandTogether();
+    labelIconButtons();
     document.querySelectorAll('[data-vdw-filter-root]').forEach(initProductFilter);
     initSpecTables();
     initItemLinks();

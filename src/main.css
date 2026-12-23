@@ -200,3 +200,14 @@ html.vdw-cmdk-open { overflow: hidden; }
   .whatsapp--button .btn-icon-content__mask { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .whatsapp--button .btn-icon-content { padding: 0.9em; }
 }
+
+/* Mobiele actiebalk (opmaak staat in Webflow: Action-bar). Hier: veilige zone iPhone, iconen, verbergen als menu of zoeken open is */
+@media screen and (max-width: 767px) {
+  body { padding-bottom: calc(4.5em + env(safe-area-inset-bottom, 0px)); }
+  .action-bar { bottom: calc(0.75em + env(safe-area-inset-bottom, 0px)); }
+  [data-nav-status="active"] .action-bar, html.vdw-cmdk-open .action-bar { opacity: 0; transform: translateY(1.5em); pointer-events: none; }
+  .action-bar__link[data-vdw-icon]::before { content: ""; flex: none; width: 1.1em; height: 1.1em; background-color: currentColor; -webkit-mask: var(--vdw-icon) center / contain no-repeat; mask: var(--vdw-icon) center / contain no-repeat; }
+  .action-bar__link[data-vdw-icon="phone"] { --vdw-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2' fill='none' stroke='black' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+  .action-bar__link[data-vdw-icon="whatsapp"] { --vdw-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M3.5 20.5l1.3-4.3A8.5 8.5 0 1 1 8 19.3z' fill='none' stroke='black' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+  .action-bar__link[data-vdw-icon="quote"] { --vdw-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M7 3h7l5 5v13H7z M14 3v5h5 M10 13h6 M10 17h6' fill='none' stroke='black' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+}

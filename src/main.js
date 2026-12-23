@@ -100,6 +100,7 @@
     var pill = m.querySelector('[data-vdw-quote-pill]');
     var form = m.querySelector('form');
     if (tpl) { tpl.parentNode.removeChild(tpl); tpl.removeAttribute('data-vdw-quote-tpl'); }
+    m.querySelectorAll('[data-vdw-ph]').forEach(function (i) { i.setAttribute('placeholder', i.getAttribute('data-vdw-ph')); });
     function render() {
       var q = readQuote();
       if (list && tpl) {
@@ -175,7 +176,7 @@
     }
     if (panel) panel.scrollTop = 0;
     var first = qm.querySelector('input:not([type=hidden]):not([type=checkbox])');
-    setTimeout(function () { var c = qm.querySelector('[data-vdw-quote-close].quote__close') || first; if (c) c.focus({ preventScroll: true }); }, 60);
+    setTimeout(function () { var c = panel || first; if (c) c.focus({ preventScroll: true }); }, 60);
     track('offerte_lijst_open', { plek: place || '', aantal: readQuote().length });
   }
   function closeQuote() {

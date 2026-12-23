@@ -1112,7 +1112,18 @@
     (window.requestIdleCallback || function (f) { setTimeout(f, 1500); })(function () { loadIndex(); });
   }
 
+  // Bedrijfsnaam in titels niet over twee regels laten breken
+  function keepBrandTogether() {
+    document.querySelectorAll('h1, h2, h3, h4, [class*="style--h"]').forEach(function (h) {
+      var w = document.createTreeWalker(h, NodeFilter.SHOW_TEXT), n;
+      while ((n = w.nextNode())) {
+        if (/Fa\. van der Wal/.test(n.nodeValue)) n.nodeValue = n.nodeValue.replace(/Fa\. van der Wal/g, 'Fa.\u00a0van\u00a0der\u00a0Wal');
+      }
+    });
+  }
+
   function initAll() {
+    keepBrandTogether();
     document.querySelectorAll('[data-vdw-filter-root]').forEach(initProductFilter);
     initSpecTables();
     initItemLinks();

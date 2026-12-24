@@ -142,9 +142,7 @@ h2.w-dyn-bind-empty { display: none; }
 .wm__specs:not(:has(> .wm__spec > :not(.wm__spec-label):not(.w-dyn-bind-empty))) { display: none; }
 .wm__meta > div + div::before { content: "·"; margin-right: 1em; }
 /* knoppen in .wm__actions: grootte staat in Webflow (Info-btn) */
-@media screen and (max-width: 479px) {
-  .wm__specs { grid-template-columns: repeat(3, 1fr); row-gap: 0.5em; }
-}
+/* Walmarkt-specs op mobiel: kolommen staan in Webflow (Wm__specs) */
 
 /* Zoeken: command palette (Cmd/Ctrl+K). Wordt door JS opgebouwd, daarom hier i.p.v. in Webflow */
 .vdw-cmdk { position: fixed; inset: 0; z-index: 10000; display: flex; justify-content: center; align-items: flex-start; padding: 12vh 1em 1em; font-size: 1em; }

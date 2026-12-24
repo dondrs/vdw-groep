@@ -218,3 +218,12 @@ html.vdw-cmdk-open, html.vdw-quote-open { overflow: hidden; }
 .quote__modal .w-form-done, .quote__modal .w-form-fail { border-radius: var(--_spacing---border-radius--border-radius_medium, .5em); }
 .quote__item { overflow: hidden; }
 .quote__remove:focus-visible, .quote__close:focus-visible { outline: 2px solid #66923a; outline-offset: 2px; }
+
+/* Productkaarten (sliders): lege CMS-velden verbergen; Webflow kan niet op .w-dyn-bind-empty stijlen */
+.swiper__card .w-dyn-bind-empty { display: none; }
+.swiper__card-tags:not(:has(> :not(.w-dyn-bind-empty))) { display: none; }
+.swiper__card-use:not(:has(> :nth-child(2):not(.w-dyn-bind-empty))) { visibility: hidden; }
+.swiper__card-use > :nth-child(n+2) { text-transform: lowercase; }
+.swiper__card-use > :nth-child(3):not(.w-dyn-bind-empty)::before { content: "\00B7  "; }
+.swiper__card-more > :last-child { transition: transform .3s ease; }
+.swiper__card:hover .swiper__card-more > :last-child { transform: translateX(.25em); }

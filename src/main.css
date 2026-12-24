@@ -227,3 +227,22 @@ html.vdw-cmdk-open, html.vdw-quote-open { overflow: hidden; }
 .swiper__card-use > :nth-child(3):not(.w-dyn-bind-empty)::before { content: "\00B7  "; }
 .swiper__card-more > :last-child { transition: transform .3s ease; }
 .swiper__card:hover .swiper__card-more > :last-child { transform: translateX(.25em); }
+
+/* Productpagina: feitenblokken/specificaties zonder lege CMS-velden, scheidingstekens, Walmarkt-partij en sticky balk */
+.pdp__fact-value > .w-dyn-bind-empty { display: none; }
+.pdp__fact-value > :not(.w-dyn-bind-empty) ~ :not(.w-dyn-bind-empty)::before { content: "\00B7  "; }
+[data-vdw-fact="use"] .pdp__fact-value > * { text-transform: lowercase; }
+[data-vdw-fact="use"] .pdp__fact-value > :first-child::first-letter { text-transform: uppercase; }
+.pdp__fact[data-vdw-fact]:has(> .pdp__fact-value:not(:has(> :not(.w-dyn-bind-empty)))),
+.pdp__spec-row[data-vdw-fact]:has(> .pdp__fact-value:not(:has(> :not(.w-dyn-bind-empty)))) { display: none; }
+.pdp__spec > h3 { margin: 0 0 .25em; }
+.pdp__spec-row:last-of-type { border-bottom: 0; }
+.pdp__text .w-richtext > :first-child { margin-top: 0; }
+.pdp__lot-eyebrow { font-size: .75em; letter-spacing: .04em; text-transform: uppercase; opacity: .7; }
+.pdp__lot-name { font-weight: 600; font-size: 1.0625em; }
+.pdp__lot-meta { font-weight: 400; opacity: .8; }
+.pdp__lot-text { opacity: .85; font-size: .9375em; }
+.pdp__lot-links { display: flex; flex-wrap: wrap; gap: .5em 1.25em; margin-top: .25em; }
+.pdp__lot-links a { color: inherit; text-decoration: underline; font-weight: 500; }
+html.vdw-quote-open .pdp__sticky { opacity: 0 !important; pointer-events: none !important; }
+@media (prefers-reduced-motion: reduce) { .pdp__sticky { transition: none; } }

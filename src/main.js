@@ -1650,7 +1650,7 @@
         if (!hit) return;
         var bits = [];
         if (hit.meta[0]) bits.push(hit.meta[0]);
-        if (hit.specs['DS %']) bits.push(hit.specs['DS %'] + '% DS');
+        if (hit.specs['DS %'] && !/\bDS\b/i.test(hit.name)) bits.push(hit.specs['DS %'] + '% DS');
         if (hit.specs['VEM']) bits.push('VEM ' + hit.specs['VEM']);
         var wa = 'https://wa.me/31683775050?text=' + encodeURIComponent('Hoi, ik heb interesse in de partij "' + hit.name + '" op de Walmarkt. Is deze nog beschikbaar?');
         lot.innerHTML = '<div class="pdp__lot-eyebrow">Nu op de Walmarkt</div>' +

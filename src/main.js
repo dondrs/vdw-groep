@@ -1648,15 +1648,18 @@
         var pn = normName(product);
         var hit = lots.filter(function (l) { return l.name && normName(l.name).indexOf(pn) > -1; })[0];
         if (!hit) return;
-        var bits = [];
-        if (hit.meta[0]) bits.push(hit.meta[0]);
-        if (hit.specs['DS %'] && !/\bDS\b/i.test(hit.name)) bits.push(hit.specs['DS %'] + '% DS');
-        if (hit.specs['VEM']) bits.push('VEM ' + hit.specs['VEM']);
+        var chips = [];
+        if (hit.meta[0]) chips.push(hit.meta[0]);
+        if (hit.specs['DS %'] && !/\bDS\b/i.test(hit.name)) chips.push(hit.specs['DS %'] + '% DS');
+        if (hit.specs['VEM']) chips.push('VEM ' + hit.specs['VEM']);
+        if (hit.specs['RE']) chips.push('RE ' + hit.specs['RE']);
+        if (hit.meta[1]) chips.push(hit.meta[1]);
         var wa = 'https://wa.me/31683775050?text=' + encodeURIComponent('Hoi, ik heb interesse in de partij "' + hit.name + '" op de Walmarkt. Is deze nog beschikbaar?');
-        lot.innerHTML = '<div class="pdp__lot-eyebrow">Nu op de Walmarkt</div>' +
-          '<div class="pdp__lot-name">' + esc(hit.name) + (bits.length ? ' <span class="pdp__lot-meta">· ' + esc(bits.join(' · ')) + '</span>' : '') + '</div>' +
-          (hit.text ? '<div class="pdp__lot-text">' + esc(hit.text) + '</div>' : '') +
-          '<div class="pdp__lot-links"><a href="' + wa + '" target="_blank" rel="noopener" data-vdw-wa-lot>App over deze partij</a><a href="/walmarkt">Bekijk op de Walmarkt</a></div>';
+        lot.innerHTML = '<div class="pdp__lot-head"><span class="pdp__lot-badge">Nu op de Walmarkt</span>' + (hit.meta[2] ? '<span class="pdp__lot-where">' + esc(hit.meta[2]) + '</span>' : '') + '</div>' +
+          '<div class="pdp__lot-name">' + esc(hit.name) + '</div>' +
+          (chips.length ? '<div class="pdp__lot-chips">' + chips.map(function (c) { return '<span>' + esc(c) + '</span>'; }).join('') + '</div>' : '') +
+          (hit.text ? '<p class="pdp__lot-text">' + esc(hit.text) + '</p>' : '') +
+          '<div class="pdp__lot-links"><a class="pdp__lot-btn" href="' + wa + '" target="_blank" rel="noopener" data-vdw-wa-lot>App over deze partij</a><a class="pdp__lot-more" href="/walmarkt">Bekijk op de Walmarkt</a></div>';
         lot.style.display = 'flex';
       });
     }
@@ -1717,6 +1720,8 @@
     var hero = root.querySelector('section');
     if (!hero || hero._vdwHero) return;
     hero._vdwHero = true;
+    // alleen echte heroes animeren: niet op productpagina's of tekstpagina's, daar zou alleen de titel bewegen
+    if (hero.matches('.section_pdp, .is--fourage-product') || hero.querySelector('.w-richtext')) return;
     var rest = [].slice.call(hero.querySelectorAll('.eyebrow__wrap, .wm__count, h1 ~ p, .wm__hero-text, .search__wrap, .search__bar, .wm__filters, .btn-icon-link, .button-icon, .breadcrumbs'))
       .filter(function (el, i, arr) {
         if (el.closest('.twostep-nav, .w-dyn-item')) return false;
@@ -1724,6 +1729,7 @@
         return !arr.some(function (o) { return o !== el && o.contains(el); });
       });
     var h1 = hero.querySelector('h1');
+    if (!rest.length) return;
     var tl = gsap.timeline({ defaults: { ease: 'expo.out' } });
     var split = null;
     if (h1) {

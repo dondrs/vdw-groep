@@ -233,8 +233,8 @@ html.vdw-cmdk-open, html.vdw-quote-open { overflow: hidden; }
 .pdp__fact-value > :not(.w-dyn-bind-empty) ~ :not(.w-dyn-bind-empty)::before { content: "\00B7  "; }
 [data-vdw-fact="use"] .pdp__fact-value > * { text-transform: lowercase; }
 [data-vdw-fact="use"] .pdp__fact-value > :first-child::first-letter { text-transform: uppercase; }
-.pdp__fact[data-vdw-fact]:has(> .pdp__fact-value:not(:has(> :not(.w-dyn-bind-empty)))),
-.pdp__spec-row[data-vdw-fact]:has(> .pdp__fact-value:not(:has(> :not(.w-dyn-bind-empty)))) { display: none; }
+.pdp__fact[data-vdw-fact]:not(:has(.pdp__fact-value > :not(.w-dyn-bind-empty))),
+.pdp__spec-row[data-vdw-fact]:not(:has(.pdp__fact-value > :not(.w-dyn-bind-empty))) { display: none; }
 .pdp__spec > h3 { margin: 0 0 .25em; }
 .pdp__spec-row:last-of-type { border-bottom: 0; }
 .pdp__text .w-richtext > :first-child { margin-top: 0; }

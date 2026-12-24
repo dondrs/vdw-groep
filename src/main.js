@@ -1578,6 +1578,43 @@
     }
   }
 
+  // ---- Cookiebanner (Consent Mode v2, basis): GA4 laadt pas na akkoord.
+  // De head-loader (VDW consent) zet alles standaard op denied en levert window.vdwLoadGtag.
+  function initCookie() {
+    var b = document.querySelector('[data-vdw-cookie]');
+    if (!b) return;
+    if (b.parentNode !== document.body) document.body.appendChild(b);
+    var KEY = 'vdw_consent', choice = null;
+    try { choice = localStorage.getItem(KEY); } catch (e) {}
+    function open() {
+      b.classList.add('is--open');
+      if (window.gsap && !reduceMotionCk) gsap.fromTo(b, { autoAlpha: 0, y: 16 }, { autoAlpha: 1, y: 0, duration: 0.45, ease: 'power3.out' });
+    }
+    function close() {
+      if (window.gsap && !reduceMotionCk) gsap.to(b, { autoAlpha: 0, y: 16, duration: 0.3, ease: 'power2.in', onComplete: function () { b.classList.remove('is--open'); gsap.set(b, { clearProps: 'all' }); } });
+      else b.classList.remove('is--open');
+    }
+    function set(v) {
+      try { localStorage.setItem(KEY, v); } catch (e) {}
+      if (v === 'granted') { if (window.vdwLoadGtag) window.vdwLoadGtag(); }
+      else if (window.gtag) window.gtag('consent', 'update', { analytics_storage: 'denied' });
+      close();
+    }
+    if (!initCookie.bound) {
+      initCookie.bound = true;
+      window.addEventListener('click', function (e) {
+        var c = e.target.closest && e.target.closest('[data-vdw-consent]');
+        var o = e.target.closest && e.target.closest('[data-vdw-cookie-open]');
+        if (!c && !o) return;
+        e.preventDefault(); e.stopPropagation();
+        if (c) set(c.getAttribute('data-vdw-consent'));
+        else open();
+      }, true);
+    }
+    if (choice !== 'granted' && choice !== 'denied' && !b.classList.contains('is--open')) setTimeout(open, 800);
+  }
+  var reduceMotionCk = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
   function initAll() {
     keepBrandTogether();
     labelIconButtons();
@@ -1592,6 +1629,7 @@
     initWalmarkt();
     initSearch();
     prefillContact();
+    try { initCookie(); } catch (err) { /* cookiebanner mag de rest niet blokkeren */ }
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initAll);

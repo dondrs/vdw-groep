@@ -238,7 +238,7 @@ html.vdw-cmdk-open, html.vdw-quote-open { overflow: hidden; }
 .pdp__spec > h3 { margin: 0 0 .25em; }
 .pdp__spec-row:last-of-type { border-bottom: 0; }
 .pdp__text .w-richtext > :first-child { margin-top: 0; }
-.pdp__lot-pill { display: inline-flex; align-items: center; gap: .5em; padding: .4em .85em .4em .7em; border: 0; border-radius: 50vw; background: rgba(163,203,124,.22); color: inherit; font: inherit; font-size: .8125em; font-weight: 500; line-height: 1.2; cursor: pointer; transition: background-color .2s ease; }
+.pdp__lot-pill { display: inline-flex; align-items: center; gap: .5em; padding: .4em .85em .4em .7em; border: 0; border-radius: 50vw; background: rgba(163,203,124,.22); color: inherit; font: inherit; font-size: .75em; font-weight: 500; line-height: 1.2; white-space: nowrap; cursor: pointer; transition: background-color .2s ease; }
 .pdp__lot-pill:hover, .pdp__lot.is--open .pdp__lot-pill { background: rgba(163,203,124,.42); }
 .pdp__lot-pill:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
 .pdp__lot-dot { width: .5em; height: .5em; border-radius: 50%; background: #6fa63a; box-shadow: 0 0 0 0 rgba(111,166,58,.5); animation: vdwLotPulse 2s ease-out infinite; }
@@ -255,6 +255,8 @@ html.vdw-cmdk-open, html.vdw-quote-open { overflow: hidden; }
 .pdp__lot-btn { display: inline-flex; align-items: center; padding: .65em 1em; border-radius: .25em; background: currentColor; font-size: .875em; font-weight: 500; text-decoration: none; }
 .pdp__lot-btn, .pdp__lot-btn * { -webkit-text-fill-color: #fff; }
 .pdp__lot-more { color: inherit; font-size: .875em; text-decoration: underline; }
+.pdp__title-row > h1 { min-width: 0; }
+@media (max-width: 767px) { .pdp__title-row { flex-wrap: wrap; } .pdp__lot { position: static; } .pdp__lot-pop { left: 0; } }
 @media (prefers-reduced-motion: reduce) { .pdp__lot-dot { animation: none; } .pdp__lot-pop { transition: none; } }
 html.vdw-quote-open .pdp__sticky { opacity: 0 !important; pointer-events: none !important; }
 @media (prefers-reduced-motion: reduce) { .pdp__sticky { transition: none; } }

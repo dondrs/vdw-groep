@@ -1654,13 +1654,28 @@
         if (hit.specs['VEM']) chips.push('VEM ' + hit.specs['VEM']);
         if (hit.specs['RE']) chips.push('RE ' + hit.specs['RE']);
         if (hit.meta[1]) chips.push(hit.meta[1]);
-        var wa = 'https://wa.me/31683775050?text=' + encodeURIComponent('Hoi, ik heb interesse in de partij "' + hit.name + '" op de Walmarkt. Is deze nog beschikbaar?');
-        lot.innerHTML = '<div class="pdp__lot-head"><span class="pdp__lot-badge">Nu op de Walmarkt</span>' + (hit.meta[2] ? '<span class="pdp__lot-where">' + esc(hit.meta[2]) + '</span>' : '') + '</div>' +
-          '<div class="pdp__lot-name">' + esc(hit.name) + '</div>' +
-          (chips.length ? '<div class="pdp__lot-chips">' + chips.map(function (c) { return '<span>' + esc(c) + '</span>'; }).join('') + '</div>' : '') +
-          (hit.text ? '<p class="pdp__lot-text">' + esc(hit.text) + '</p>' : '') +
-          '<div class="pdp__lot-links"><a class="pdp__lot-btn" href="' + wa + '" target="_blank" rel="noopener" data-vdw-wa-lot>App over deze partij</a><a class="pdp__lot-more" href="/walmarkt">Bekijk op de Walmarkt</a></div>';
-        lot.style.display = 'flex';
+        lot.innerHTML = '<button type="button" class="pdp__lot-pill" aria-expanded="false" aria-controls="vdw-lot-pop"><span class="pdp__lot-dot" aria-hidden="true"></span>Nu leverbaar' + (hit.meta[0] ? ' \u00b7 ' + esc(hit.meta[0]) : '') + '</button>' +
+          '<div class="pdp__lot-pop" id="vdw-lot-pop" role="dialog" aria-label="Actuele partij">' +
+            '<div class="pdp__lot-eyebrow">Actuele partij op de Walmarkt' + (hit.meta[2] ? ' \u00b7 ' + esc(hit.meta[2]) : '') + '</div>' +
+            '<div class="pdp__lot-name">' + esc(hit.name) + '</div>' +
+            (chips.length ? '<div class="pdp__lot-chips">' + chips.map(function (c) { return '<span>' + esc(c) + '</span>'; }).join('') + '</div>' : '') +
+            (hit.text ? '<p class="pdp__lot-text">' + esc(hit.text) + '</p>' : '') +
+            '<div class="pdp__lot-links"><a href="#" class="pdp__lot-btn" data-vdw-lot-ask>Vraag deze partij aan</a><a class="pdp__lot-more" href="/walmarkt">Bekijk op de Walmarkt</a></div>' +
+          '</div>';
+        lot._vdwLot = hit;
+        lot.style.display = 'inline-flex';
+        var pill = lot.querySelector('.pdp__lot-pill');
+        var hideT = null;
+        var setOpen = function (on) { clearTimeout(hideT); lot.classList.toggle('is--open', on); pill.setAttribute('aria-expanded', on ? 'true' : 'false'); };
+        var canHover = window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+        if (canHover) {
+          lot.addEventListener('mouseenter', function () { setOpen(true); });
+          lot.addEventListener('mouseleave', function () { hideT = setTimeout(function () { setOpen(false); }, 180); });
+        }
+        pill.addEventListener('click', function (e) { e.preventDefault(); setOpen(!lot.classList.contains('is--open')); });
+        lot.addEventListener('focusout', function (e) { if (!lot.contains(e.relatedTarget)) setOpen(false); });
+        document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && lot.classList.contains('is--open')) { setOpen(false); pill.focus(); } });
+        document.addEventListener('click', function (e) { if (!lot.contains(e.target)) setOpen(false); });
       });
     }
     // sticky offertebalk (desktop): zichtbaar zodra de knoppen in de hero uit beeld zijn
@@ -1677,6 +1692,21 @@
     if (initPdpExtras.bound) return;
     initPdpExtras.bound = true;
     window.addEventListener('click', function (e) {
+      var ask = e.target.closest && e.target.closest('a[data-vdw-lot-ask]');
+      if (ask) {
+        e.preventDefault(); e.stopPropagation();
+        var box = ask.closest('[data-vdw-pdp-lot]'), lotHit = box && box._vdwLot;
+        var ql = readQuote();
+        if (ql.indexOf(initPdpQuote.product) < 0) { ql.push(initPdpQuote.product); writeQuote(ql); }
+        track('offerte_product', { product: initPdpQuote.product, plek: 'productpagina-partij' });
+        if (qm) {
+          openQuote('productpagina-partij');
+          var ta = qm.querySelector('textarea:not([data-vdw-quote-field])');
+          if (ta && lotHit && !ta.value) { ta.value = 'Interesse in de partij "' + lotHit.name + '"' + (lotHit.meta[0] ? ' (' + lotHit.meta[0] + ')' : '') + ' van de Walmarkt.'; ta.dispatchEvent(new Event('input', { bubbles: true })); }
+        }
+        if (box) box.classList.remove('is--open');
+        return;
+      }
       var a = e.target.closest && e.target.closest('a[data-vdw-add-all]');
       if (a) {
         e.preventDefault(); e.stopPropagation();

@@ -1615,6 +1615,79 @@
   }
   var reduceMotionCk = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+  // ---- Productpagina extra's: WhatsApp met productnaam, actuele Walmarkt-partij, sticky offertebalk, alles op offertelijst
+  var wmCache = null;
+  function normName(t) { return (t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, ' ').trim(); }
+  function initPdpExtras() {
+    var product = initPdpQuote.product;
+    if (!product) return;
+    document.querySelectorAll('a[data-vdw-pdp-wa]').forEach(function (a) {
+      var kind = a.getAttribute('data-vdw-pdp-wa');
+      var msg = kind === 'analyse' ? 'Hoi, kan ik een analyse krijgen van ' + product + '?' : 'Hoi, ik heb een vraag over ' + product + '.';
+      a.setAttribute('href', 'https://wa.me/31683775050?text=' + encodeURIComponent(msg));
+      a.setAttribute('rel', 'noopener');
+    });
+    // actuele partij uit de Walmarkt (naam van de partij bevat de productnaam)
+    var lot = document.querySelector('[data-vdw-pdp-lot]');
+    if (lot && !lot.hasAttribute('data-ready')) {
+      lot.setAttribute('data-ready', '');
+      (wmCache = wmCache || fetch('/walmarkt', { credentials: 'same-origin' }).then(function (r) { return r.text(); }).then(function (html) {
+        var doc = new DOMParser().parseFromString(html, 'text/html');
+        return [].slice.call(doc.querySelectorAll('.wm__card')).map(function (c) {
+          var h = c.querySelector('h2, h3, h4');
+          var specs = {};
+          c.querySelectorAll('.wm__spec').forEach(function (sp) {
+            var l = sp.querySelector('.wm__spec-label'), v = [].slice.call(sp.children).filter(function (x) { return x !== l && !x.classList.contains('w-dyn-bind-empty'); })[0];
+            if (l && v && v.textContent.trim()) specs[l.textContent.trim()] = v.textContent.trim();
+          });
+          var meta = [].slice.call(c.querySelectorAll('.wm__meta > *')).filter(function (x) { return !x.classList.contains('w-dyn-bind-empty') && x.textContent.trim(); }).map(function (x) { return x.textContent.trim(); });
+          var p = c.querySelector('.wm__body p');
+          return { name: h ? h.textContent.trim() : '', meta: meta, specs: specs, text: p && !p.classList.contains('w-dyn-bind-empty') ? p.textContent.trim() : '' };
+        });
+      }).catch(function () { return []; })).then(function (lots) {
+        var pn = normName(product);
+        var hit = lots.filter(function (l) { return l.name && normName(l.name).indexOf(pn) > -1; })[0];
+        if (!hit) return;
+        var bits = [];
+        if (hit.meta[0]) bits.push(hit.meta[0]);
+        if (hit.specs['DS %']) bits.push(hit.specs['DS %'] + '% DS');
+        if (hit.specs['VEM']) bits.push('VEM ' + hit.specs['VEM']);
+        var wa = 'https://wa.me/31683775050?text=' + encodeURIComponent('Hoi, ik heb interesse in de partij "' + hit.name + '" op de Walmarkt. Is deze nog beschikbaar?');
+        lot.innerHTML = '<div class="pdp__lot-eyebrow">Nu op de Walmarkt</div>' +
+          '<div class="pdp__lot-name">' + esc(hit.name) + (bits.length ? ' <span class="pdp__lot-meta">· ' + esc(bits.join(' · ')) + '</span>' : '') + '</div>' +
+          (hit.text ? '<div class="pdp__lot-text">' + esc(hit.text) + '</div>' : '') +
+          '<div class="pdp__lot-links"><a href="' + wa + '" target="_blank" rel="noopener" data-vdw-wa-lot>App over deze partij</a><a href="/walmarkt">Bekijk op de Walmarkt</a></div>';
+        lot.style.display = 'flex';
+      });
+    }
+    // sticky offertebalk (desktop): zichtbaar zodra de knoppen in de hero uit beeld zijn
+    var bar = document.querySelector('[data-vdw-pdp-sticky]');
+    var heroActions = document.querySelector('.pdp__actions[data-vdw-pdp-open]');
+    if (bar && heroActions && 'IntersectionObserver' in window && !bar.hasAttribute('data-ready')) {
+      bar.setAttribute('data-ready', '');
+      var foot = document.querySelector('.section__final-cta, footer');
+      var past = false, nearEnd = false;
+      var upd = function () { bar.classList.toggle('is--visible', past && !nearEnd); };
+      new IntersectionObserver(function (en) { past = !en[0].isIntersecting && en[0].boundingClientRect.top < 0; upd(); }).observe(heroActions);
+      if (foot) new IntersectionObserver(function (en) { nearEnd = en[0].isIntersecting; upd(); }).observe(foot);
+    }
+    if (initPdpExtras.bound) return;
+    initPdpExtras.bound = true;
+    window.addEventListener('click', function (e) {
+      var a = e.target.closest && e.target.closest('a[data-vdw-add-all]');
+      if (a) {
+        e.preventDefault(); e.stopPropagation();
+        var names = [initPdpQuote.product].concat([].slice.call(document.querySelectorAll('.slider-main__products .swiper__card h4')).map(function (h) { return h.textContent.replace(/\s+/g, ' ').trim(); }));
+        var q = readQuote();
+        names.forEach(function (n) { if (n && q.indexOf(n) < 0) q.push(n); });
+        writeQuote(q);
+        track('offerte_product', { product: 'combinatie', plek: 'productpagina-combineer' });
+        if (qm) openQuote('productpagina-combineer');
+        return;
+      }
+    }, true);
+  }
+
   function initAll() {
     keepBrandTogether();
     labelIconButtons();
@@ -1623,6 +1696,7 @@
     initNavCount();
     initQuoteModal();
     try { initPdpQuote(); } catch (err) { /* productpagina-knoppen mogen de rest niet blokkeren */ }
+    try { initPdpExtras(); } catch (err) { /* idem */ }
     document.querySelectorAll('[data-vdw-filter-root]').forEach(initProductFilter);
     initSpecTables();
     initItemLinks();
